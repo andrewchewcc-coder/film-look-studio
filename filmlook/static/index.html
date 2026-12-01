@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Film Look Studio</title>
+<title>Pyro Lab</title>
 <style>
   :root {
     color-scheme: dark;
@@ -754,25 +754,27 @@
   #ssView.idle .ssBar { opacity: 0; pointer-events: none; }
   #ssView .ssBar .n { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; font-size: 14px; color: #ccc; }
   #ssView .ssBar button.on { background: rgba(224,179,74,.25); border-color: rgba(224,179,74,.6); }
+body.nopub #lbPublish, body.nopub #esPanelTabs [data-p="publish"], body.nopub .pubOnly { display: none !important; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Film Look Studio</h1>
+  <h1>Pyro Lab</h1>
   <div class="tabs"><button id="tabImp" title="Copy new photos from a memory card into your shoot folders, renamed">Import</button><button id="tabLib">Library</button><button id="tabCull">Cull</button><button id="tabGrade">Grade</button><button id="tabEssay">Essays</button></div>
   <div id="folderBar"><button id="backLib" hidden title="Back to the Library, where these photos came from">← Library</button><span id="folderName" title="">No folder open</span><span id="curName" title="The photo you're grading"></span><button id="open" class="linkish" title="Open a folder that isn't in the Library">Open a folder…</button></div>
-  <div id="hdrRight"><button id="noteBtn" title="Recent messages">🔔<i hidden></i></button><button id="actBtn" hidden title="What's running in the background"></button><button id="keysBtn" title="Keyboard shortcuts (?)">?</button><button id="setBtn" title="Settings">⚙ Settings</button><button id="quitBtn" title="Stop Film Look Studio (closing the browser also stops it after 10 minutes)">Quit</button></div>
+  <div id="hdrRight"><button id="noteBtn" title="Recent messages">🔔<i hidden></i></button><button id="actBtn" hidden title="What's running in the background"></button><button id="keysBtn" title="Keyboard shortcuts (?)">?</button><button id="setBtn" title="Settings">⚙ Settings</button><button id="quitBtn" title="Stop Pyro Lab (closing the browser also stops it after 10 minutes)">Quit</button></div>
 </header>
 <div id="actPop" hidden></div>
 <div id="noteHist" hidden></div>
 <div id="notice" hidden role="status" aria-live="polite"></div>
 <div id="setBox" hidden><div class="box">
-  <div class="setHead"><h3>Settings</h3><button id="setClose">Close</button></div>
+  <div class="setHead"><h3>Settings <span id="setVer" class="small" style="font-weight:400;opacity:.6"></span></h3><button id="setClose">Close</button></div>
   <h4 id="setFolders">Library folders</h4>
   <div id="roots"></div>
   <div class="row"><button id="addRoot">Add folder…</button><button id="setScan">Scan for new photos</button></div>
   <h4>Website (WordPress)</h4>
-  <div id="setPub" class="small"></div>
+  <label class="small"><input type="checkbox" id="setShowPub"> Show Publish to my website (Library and Essays)</label>
+  <div id="setPub" class="small pubOnly"></div>
   <h4>Claude (AI)</h4>
   <div id="setClaude" class="small"></div>
   <h4>Defaults</h4>
@@ -784,7 +786,7 @@
   <h4>Storage on this Mac</h4>
   <div id="setStorage" class="small"></div>
   <h4>Back up your work</h4>
-  <div class="small">Copies your picks, rejects, stars, culls, grades, crops, essays and saved looks (not your photos) to a <b>Film Look Studio Backups</b> folder on a drive. The newest 10 backups are kept.</div>
+  <div class="small">Copies your picks, rejects, stars, culls, grades, crops, essays and saved looks (not your photos) to a <b>Pyro Lab Backups</b> folder on a drive. The newest 10 backups are kept.</div>
   <div class="row"><select id="setDrive"></select><button id="setBackup" class="primary">Back up now</button></div>
   <div id="setBackupMsg" class="small"></div>
 </div></div>
@@ -2442,7 +2444,7 @@ async function runSearch(more = false, atLeast = 0) {
   $("lbSub").textContent = tagOnly ? `${L.total.toLocaleString()} photos tagged ${res.understood.tags.map(t => `“${t}”`).join(" and ")} · ${order}` : p.q || L.like.length ? `${(res.strong || 0).toLocaleString()} clear matches for ${asked}${understood(res.understood)}${L.like.length || L.unlike.length ? " · steered by your choices" : ""} · best match first` : `${L.total.toLocaleString()} photos · ${order}`;
   $("libEmpty").hidden = L.total > 0;
   $("libEmpty").textContent = L.total ? "" : "No photos match. Try other words or loosen the filters.";
-  lbCount(); lbNoteDeleted(); lbCullButton();
+  lbCount(); lbNoteDeleted(); lbCullButton(); lbRecheck();
 }
 // Day headers in the plain (unsearched) Library: "Sun 4 May 2025 · Test shoot" above each day's photos.
 function lbDayHead(r) {
@@ -3197,14 +3199,14 @@ if (NATIVE) {
   document.addEventListener("pointerup", () => { DRAG.from = null; }, true);
 }
 $("quitBtn").onclick = async () => {
-  if (!confirm("Quit Film Look Studio?")) return;
+  if (!confirm("Quit Pyro Lab?")) return;
   let r = await (await api("/api/quit", { method: "POST" })).json();
   if (!r.ok && r.busy) {
     if (!confirm(`Still working on: ${r.busy.join(", ")}.\n\nQuit anyway? That stops it.`)) return;
     r = await (await api("/api/quit?force=true", { method: "POST" })).json();
   }
   document.body.innerHTML = `<div style="display:grid;place-items:center;height:100vh;text-align:center;color:var(--muted);font:15px -apple-system,sans-serif;background:var(--bg)">
-    <div><h2 style="color:#eee;font-weight:600">Film Look Studio has quit</h2><p>You can close this tab. Click the Film Look Studio icon to open it again.</p></div></div>`;
+    <div><h2 style="color:#eee;font-weight:600">Pyro Lab has quit</h2><p>You can close this tab. Click the Pyro Lab icon to open it again.</p></div></div>`;
 };
 $("lbAll").onclick = () => { L.sel = new Set(L.photos.map(r => r.id)); document.querySelectorAll("#grid .cell").forEach(c => c.classList.add("sel")); lbCount(); };
 $("lbFinder").onclick = () => lbFinder(L.photos.filter(r => L.sel.has(r.id)));
@@ -3222,6 +3224,26 @@ async function lbFinder(rs) {
     $("lbNote").textContent = msg;
   } catch (e) { $("lbNote").textContent = e.message; }
 }
+// Files deleted in Finder show up without a scan: check the photos on screen when they're shown and
+// whenever you come back to the app (e.g. from Finder).
+async function lbRecheck() {
+  if (!L.photos.length) return;
+  const shown = L.photos;
+  let r;
+  try { r = await (await api("/api/browse/recheck", esJSON({ photo_ids: shown.map(p => p.id) }))).json(); } catch (e) { return; }
+  if (L.photos !== shown) return;              // the list changed meanwhile
+  const gone = new Set(r.deleted);
+  let changed = false;
+  L.photos.forEach((p, i) => {
+    const now = gone.has(p.id);
+    if (!!p.deleted === now) return;
+    p.deleted = now; p.online = !now; changed = true;
+    const old = document.querySelector(`#grid .cell[data-id="${p.id}"]`);
+    if (old) old.replaceWith(cell(p, i));
+  });
+  if (changed) lbNoteDeleted();
+}
+window.addEventListener("focus", () => { if (!$("libView").hidden) lbRecheck(); });
 async function lbNoteDeleted() {
   const folder = lbFolder();
   let gone = L.photos.filter(r => r.deleted).length;
@@ -5263,7 +5285,7 @@ async function esExportPanel(P) {
     ${stale.length ? `<div class="warn">${stale.length} photo${stale.length === 1 ? " has" : "s have"} newer edits than ${stale.length === 1 ? "its" : "their"} exported JPG (${stale.map(x => "#" + x.pos).join(", ")}), so the export would use the older JPG.
       <button id="esStaleGo">Open ${stale.length === 1 ? "it" : "them"} in Grade to export again</button></div>` : ""}
     ${off.length ? `<div class="warn">Needs ${esc(off.join(", "))}, which isn't plugged in. You can start anyway: it will wait for the drive.</div>` : ""}
-    <div class="small">Goes to a new folder in Pictures › Film Look Studio Essays. Your originals are never changed.${raw ? " Ungraded photos take about 15 s each at full quality." : ""}</div>
+    <div class="small">Goes to a new folder in Pictures › Pyro Lab Essays. Your originals are never changed.${raw ? " Ungraded photos take about 15 s each at full quality." : ""}</div>
   </div>`;
   api("/api/settings").then(r => r.json()).then(st => { if ($("esExSize")) $("esExSize").value = st.export_size; }).catch(() => {});
   if ($("esStaleGo")) $("esStaleGo").onclick = async () => {
@@ -5382,7 +5404,7 @@ function esBookPanel(P) {
       <label title="Your strongest photos (about 1 in 8) sit alone on a right-hand page with a blank page opposite, as Frank and Webb do. Later pages shift from the Spreads view."><input type="checkbox" id="bkHeroes"> Hero photos alone on a spread</label></div>
     <div class="esRow"><button id="bkPrev" title="Every page, small and quick, from thumbnails">Preview</button><button id="bkGo" class="primary">Make book PDF</button></div>
     <div id="bkPreview"></div>
-    <div class="small">Pages follow your Spreads view: page 1 alone on the right, then facing pairs. Photos at full print quality from your graded versions; ungraded ones get your Grade-tab grade or the essay's look. About 1 second per graded photo, ~15 s per ungraded RAW. Saved in Pictures › Film Look Studio Essays.</div>
+    <div class="small">Pages follow your Spreads view: page 1 alone on the right, then facing pairs. Photos at full print quality from your graded versions; ungraded ones get your Grade-tab grade or the essay's look. About 1 second per graded photo, ~15 s per ungraded RAW. Saved in Pictures › Pyro Lab Essays.</div>
   </div>`;
   // A zine's page size comes from the paper (folded A4 = A5, folded A3 = A4, portrait); home and
   // copy-shop printing can't trim, so no bleed there.
@@ -5608,11 +5630,11 @@ async function esPublishJob() {
 function esPublishSettings(P, st, after = () => esPanel("publish")) {
   P.innerHTML = `<div class="esExp">
     <div><b>Connect to your WordPress website</b></div>
-    <div class="esRow">Website <input type="text" id="pubSite" value="${esc(st.site || "andrewchewcc.com")}" style="width:200px">
+    <div class="esRow">Website <input type="text" id="pubSite" value="${esc(st.site || "")}" placeholder="yourwebsite.com" style="width:200px">
       WordPress username <input type="text" id="pubUser" value="${esc(st.user || "")}" style="width:150px" autocomplete="off"></div>
     <div class="esRow">Application password <input type="password" id="pubPass" placeholder="${st.has_password ? "saved — leave empty to keep it" : "xxxx xxxx xxxx xxxx xxxx xxxx"}" style="width:260px" autocomplete="off">
       <button id="pubSave" class="primary">Save and test</button>${st.site && st.has_password ? `<button id="pubCancel">Cancel</button>` : ""}</div>
-    <div class="small">Create it in WordPress: Users → Profile → Application Passwords, name it “Film Look Studio”, copy it here.
+    <div class="small">Create it in WordPress: Users → Profile → Application Passwords, name it “Pyro Lab”, copy it here.
       It's kept in your Mac's Keychain, and you can revoke it in WordPress any time. Your normal WordPress password is never used.</div>
     <div id="pubMsg" class="small"></div></div>`;
   $("pubSave").onclick = async () => {
@@ -5840,9 +5862,14 @@ async function openSettings(anchor) {
   const looks = [{ id: "neutral", name: "Neutral (no look)" }, ...(S.looks || [])];
   $("setLook").innerHTML = looks.map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join("");
   $("setLook").value = st.default_look; $("setSize").value = st.export_size; $("setQuality").value = st.export_quality;
+  $("setVer").textContent = `${st.app_name} ${st.version}`;
+  $("setShowPub").checked = !!st.show_publish;
   setPubRender(); setClaudeRender(); setStorage(st); setDrives(st);
   if (anchor && $(anchor)) $(anchor).scrollIntoView({ block: "start" });
 }
+function pubShow(on) { document.body.classList.toggle("nopub", !on); }
+$("setShowPub").onchange = () => { pubShow($("setShowPub").checked); saveSetting({ show_publish: $("setShowPub").checked }); };
+api("/api/settings").then(r => r.json()).then(st => pubShow(st.show_publish)).catch(() => {});
 async function saveSetting(changes) { try { await api("/api/settings", esJSON({ changes })); } catch (e) { noteAlert(e.message); } }
 $("setLook").onchange = () => saveSetting({ default_look: $("setLook").value });
 $("setSize").onchange = () => saveSetting({ export_size: $("setSize").value });

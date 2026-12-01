@@ -4,9 +4,17 @@ import json
 import re
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-LOOKS_DIR = ROOT / "looks"
-USER_LOOKS_DIR = LOOKS_DIR / "user"
+import os
+import sys
+
+if getattr(sys, "frozen", False):                # the standalone app: built-in looks inside it,
+    LOOKS_DIR = Path(sys._MEIPASS) / "looks"      # your own looks beside your library
+    from .library import LIBRARY_DIR
+    USER_LOOKS_DIR = LIBRARY_DIR / "looks"
+else:                                             # run from the project folder
+    ROOT = Path(__file__).resolve().parent.parent
+    LOOKS_DIR = ROOT / "looks"
+    USER_LOOKS_DIR = Path(os.environ["FILMLOOK_USER_LOOKS"]) if os.environ.get("FILMLOOK_USER_LOOKS") else LOOKS_DIR / "user"
 
 HSL_BANDS = ["red", "orange", "yellow", "green", "aqua", "blue", "purple", "magenta"]
 

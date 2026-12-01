@@ -24,7 +24,7 @@ COPY_RE = re.compile(r"^(?P<base>.+?)(?: copy(?: \d+)?| \(\d+\))$")
 MAX_TIME_DIFF = 2.0  # seconds
 MAX_ZONE_SHIFT = 14  # hours: the widest time-zone difference
 EXPORT_FOLDERS = {"graded"}
-EDITORS = ("on1", "lightroom", "photoshop", "adobe", "capture one", "film look", "darktable", "rawtherapee",
+EDITORS = ("on1", "lightroom", "photoshop", "adobe", "capture one", "film look", "pyro lab", "darktable", "rawtherapee",
            "luminar", "pixelmator", "affinity", "snapseed", "dxo", "photolab", "silkypix", "acdsee", "gimp",
            "photos", "vsco", "exiftool", "raw studio", "x raw", "fujifilm x raw", "capture nx", "nx studio")
 FIRMWARE_RE = re.compile(r"^(v(er)?\.?\s*)?\d+(\.\d+)+\s*$|digital camera|firmware|\bver\.?\s*\d|\bv\d+\.\d+", re.I)

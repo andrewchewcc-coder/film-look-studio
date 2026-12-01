@@ -8,7 +8,7 @@ hero spreads: the strongest photos (about 1 in 8, craft.heroes) sit alone on a r
 with a blank page opposite, as Frank and Webb give their key pictures room.
 
 The PDF is written page by page (each page a high-quality JPEG), so a 60-page book never needs
-more than one page in memory. Saved under ~/Pictures/Film Look Studio Essays; originals untouched.
+more than one page in memory. Saved under ~/Pictures/Pyro Lab Essays; originals untouched.
 """
 import io
 import time

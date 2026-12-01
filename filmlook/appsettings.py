@@ -2,7 +2,7 @@
 
 Settings live in the library folder (internal disk). Caches are rebuilt on demand, so trimming them
 is always safe. Backups copy *your work* (the library database: picks, culls, grades, essays,
-crops; your saved looks; the website address) to a "Film Look Studio Backups" folder on a drive you
+crops; your saved looks; the website address) to a "Pyro Lab Backups" folder on a drive you
 choose — never touching your photos.
 """
 import json
@@ -15,16 +15,21 @@ from .library import LIBRARY_DIR
 
 SETTINGS = LIBRARY_DIR / "settings.json"
 DEFAULTS = {"default_look": "leica-m9", "export_size": "web", "export_quality": 95, "cache_limit_gb": 4,
-            "last_backup": None, "last_backup_path": None}
-BACKUP_FOLDER = "Film Look Studio Backups"
+            "last_backup": None, "last_backup_path": None,
+            "show_publish": None}   # None: on only where a website was connected before (friends don't see Publish)
+BACKUP_FOLDER = "Pyro Lab Backups"
 KEEP_BACKUPS = 10
 
 
 def load():
     try:
-        return {**DEFAULTS, **json.loads(SETTINGS.read_text())}
+        s = {**DEFAULTS, **json.loads(SETTINGS.read_text())}
     except (OSError, ValueError):
-        return dict(DEFAULTS)
+        s = dict(DEFAULTS)
+    if s["show_publish"] is None:
+        from . import publish
+        s["show_publish"] = bool(publish.load_settings().get("site"))
+    return s
 
 
 def save(changes):
@@ -34,6 +39,8 @@ def save(changes):
             s[k] = str(v)
         elif k == "export_quality":
             s[k] = max(60, min(100, int(v)))
+        elif k == "show_publish":
+            s[k] = bool(v)
         elif k == "cache_limit_gb":
             s[k] = max(1, min(200, float(v)))
     _write(s)
@@ -122,7 +129,7 @@ def remove_old_backups():
 # --- backups ----------------------------------------------------------------------------------
 
 def backup(con, mount):
-    """Copy your work to <mount>/Film Look Studio Backups/<date time>/ and keep the last 10."""
+    """Copy your work to <mount>/Pyro Lab Backups/<date time>/ and keep the last 10."""
     root = Path(mount) / BACKUP_FOLDER
     dst = root / datetime.now().strftime("%Y-%m-%d %H%M")
     dst.mkdir(parents=True, exist_ok=False)
@@ -136,7 +143,7 @@ def backup(con, mount):
         if (LIBRARY_DIR / name).exists():
             shutil.copy2(LIBRARY_DIR / name, dst / name)
     (dst / "README.txt").write_text(
-        "Film Look Studio backup — your work, not your photos.\n\n"
+        "Pyro Lab backup — your work, not your photos.\n\n"
         "library.db: picks, rejects, stars, culls, grades, crops, essays, search index.\n"
         "my looks: the looks you saved.\n"
         "publish.json / settings.json: website address and app settings (no passwords).\n\n"

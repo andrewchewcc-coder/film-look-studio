@@ -5,6 +5,7 @@ files selected (the original, its copies and its ON1/XMP sidecars — graded ver
 out), and you delete them there yourself. After a rescan, photos whose original is gone can be
 removed from the library (only the library's record; there's nothing left on disk).
 """
+import os
 import subprocess
 from pathlib import Path, PurePath
 
@@ -29,6 +30,34 @@ def shoots(con):
              "online": r["drive_id"] in mounts, "photos": r["n"], "picks": r["picks"] or 0,
              "rejects": r["rejects"] or 0, "graded": r["graded"] or 0, "gone": r["gone"] or 0,
              "year": (r["first"] or "")[:4]} for r in rows]
+
+
+def recheck(con, photo_ids):
+    """Notice files deleted (or put back) in Finder since the last scan, without a scan: a quick look at
+    whether each file of these photos is still there. Drives that aren't plugged in are skipped.
+    Returns the ids (of those asked about) whose original is now gone."""
+    mounts = drives.online_mounts(con)
+    ids = [int(i) for i in photo_ids]
+    changed = False
+    for k in range(0, len(ids), 900):
+        chunk = ids[k:k + 900]
+        for r in con.execute(f"SELECT id, drive_id, rel_path, missing FROM files WHERE photo_id IN "
+                             f"({','.join('?' * len(chunk))})", chunk).fetchall():
+            mount = mounts.get(r["drive_id"])
+            if mount is None:
+                continue
+            gone = int(not os.path.exists(os.path.join(mount, r["rel_path"])))
+            if gone != r["missing"]:
+                con.execute("UPDATE files SET missing=? WHERE id=?", (gone, r["id"]))
+                changed = True
+    if changed:
+        con.commit()
+    gone = []
+    for k in range(0, len(ids), 900):
+        chunk = ids[k:k + 900]
+        gone += [r[0] for r in con.execute(f"""SELECT p.id, f.drive_id FROM photos p JOIN files f ON f.id = p.primary_file_id
+                 WHERE f.missing=1 AND p.id IN ({','.join('?' * len(chunk))})""", chunk) if r[1] in mounts]
+    return gone
 
 
 def photos(con, folder_id, filt="all"):

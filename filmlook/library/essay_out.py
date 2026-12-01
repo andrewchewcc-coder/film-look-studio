@@ -1,10 +1,11 @@
 """Getting an essay out: a PDF contact sheet and the photos in order as 01_title.jpg.
 
-Everything is written to ~/Pictures/Film Look Studio Essays (the internal disk), never next
+Everything is written to ~/Pictures/Pyro Lab Essays (the internal disk), never next
 to the originals. Graded photos keep their grade (the newest graded JPG, resized); photos not
 graded yet are rendered from the RAW with the essay's look and their crop. The contact sheet
 uses the cached thumbnails, so it works with the drives unplugged; the export waits for them.
 """
+import os
 import re
 import time
 from datetime import datetime
@@ -14,7 +15,10 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from . import drives, essay
 
-OUT_DIR = Path.home() / "Pictures" / "Film Look Studio Essays"
+from filmlook import APP_NAME, OLD_NAME, app_folder
+
+OUT_DIR = Path(os.environ["FILMLOOK_ESSAYS"]) if os.environ.get("FILMLOOK_ESSAYS") else \
+    app_folder(Path.home() / "Pictures" / f"{APP_NAME} Essays", Path.home() / "Pictures" / f"{OLD_NAME} Essays")
 SIZES = {"web": 2048, "large": 3000, "full": None, "small": 1080}
 
 

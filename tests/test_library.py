@@ -392,6 +392,30 @@ def test_browse_reveal_and_forget_deleted(tmp_path, monkeypatch):
     assert (photos / "A.dng").exists() and (photos / "A-IG.jpg").exists()
 
 
+def test_deleted_in_finder_is_noticed_without_a_scan(tmp_path, monkeypatch):
+    from filmlook.library import browse
+    photos = tmp_path / "photos" / "2025 01 01 Test"
+    photos.mkdir(parents=True)
+    (photos / "A.dng").write_bytes(b"raw-a" * 1000)
+    (photos / "B.dng").write_bytes(b"raw-b" * 1000)
+    monkeypatch.setattr(scan, "read_exif", lambda paths: {})
+    monkeypatch.setattr(scan.drives, "_volume_info", lambda mount: ("TEST-UUID", "Test"))
+    con = db.connect(tmp_path / "lib.db")
+    scan.add_root(con, tmp_path / "photos")
+    scan.scan(con)
+    folder = browse.shoots(con)[0]
+    ids = {p["name"]: p["id"] for p in browse.photos(con, folder["id"])}
+    assert browse.recheck(con, ids.values()) == []
+    moved = tmp_path / "Bin-B.dng"
+    (photos / "B.dng").rename(moved)                  # deleted in Finder (moved to the Bin)
+    assert browse.recheck(con, ids.values()) == [ids["B.dng"]]
+    assert [p["name"] for p in browse.photos(con, folder["id"]) if p["deleted"]] == ["B.dng"]
+    assert browse.deleted_count(con) == 1
+    moved.rename(photos / "B.dng")                    # put back from the Bin
+    assert browse.recheck(con, ids.values()) == []
+    assert browse.deleted_count(con) == 0
+
+
 def test_new_shoots_notice(tmp_path, monkeypatch):
     base = tmp_path / "photos"
     shoot = base / "2025 01 01 Test"

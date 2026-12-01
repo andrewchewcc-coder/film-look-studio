@@ -7,3 +7,6 @@ __pycache__/
 *.DNG
 graded/
 .playwright-browsers/
+dist/
+build/
+.DS_Store

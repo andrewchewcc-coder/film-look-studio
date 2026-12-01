@@ -12,10 +12,11 @@ from fastapi.responses import FileResponse, HTMLResponse, Response
 from PIL import Image, ImageOps
 from pydantic import BaseModel
 
+from . import APP_NAME, __version__
 from . import appsettings, edits, engine, geometry, lut, pipeline, raw, recipes, reference
 
 STATIC = Path(__file__).parent / "static"
-app = FastAPI(title="Film Look Studio")
+app = FastAPI(title=APP_NAME, version=__version__)
 state = {"folder": None, "collection": None}   # collection: {"label", "paths"} (e.g. cull picks)
 jobs = {}
 _thumbs = {}
@@ -1010,6 +1011,13 @@ def browse_reveal(body: IdsIn):
     return {"files": len(paths), "selected": ok, "offline": offline, "exports_left": exports}
 
 
+@app.post("/api/browse/recheck")
+def browse_recheck(body: IdsIn):
+    """Which of these photos were deleted in Finder since the last scan (a quick check, no scan)."""
+    from .library import browse
+    return {"deleted": browse.recheck(_lib().con(), body.photo_ids[:20000])}
+
+
 @app.post("/api/browse/forget_deleted/{folder_id}")
 def browse_forget_deleted(folder_id: int):
     """folder_id 0 = every shoot."""
@@ -1040,7 +1048,7 @@ def _trim_cache_on_start():
 @app.get("/api/settings")
 def settings_get():
     from . import appsettings
-    return appsettings.load()
+    return {**appsettings.load(), "app_name": APP_NAME, "version": __version__}
 
 
 class SettingsIn(BaseModel):
@@ -2303,7 +2311,7 @@ def essay_pdf(eid: int):
 
 
 def _reveal(path, open_file=False):
-    """Open (or show in Finder) something the app wrote under ~/Pictures/Film Look Studio Essays."""
+    """Open (or show in Finder) something the app wrote under ~/Pictures/Pyro Lab Essays."""
     import subprocess
     from .library import essay_out
     p = Path(path).resolve()
@@ -2428,10 +2436,10 @@ def ping():
 
 @app.post("/api/quit")
 def quit_app(force: bool = False):
-    """Stop Film Look Studio (the page says what is still running unless force)."""
+    """Stop Pyro Lab (the page says what is still running unless force)."""
     if _busy() and not force:
         return {"ok": False, "busy": [a["label"] for a in activity() if not a["finished"]]}
-    print("Film Look Studio: quit from the app.")
+    print("Pyro Lab: quit from the app.")
     _stop_soon()
     return {"ok": True}
 
@@ -2441,7 +2449,7 @@ def _auto_stop_watch():
     while True:
         _t.sleep(30)
         if _t.time() - _last_seen[0] > AUTO_STOP_MINUTES * 60 and not _busy():
-            print(f"Film Look Studio: no app page open for {AUTO_STOP_MINUTES} minutes — stopping.")
+            print(f"Pyro Lab: no app page open for {AUTO_STOP_MINUTES} minutes — stopping.")
             _stop_soon()
             return
 
@@ -2456,7 +2464,7 @@ def run(folder=None, port=8765, open_browser=True, auto_stop=False):
     if folder:
         set_folder(FolderIn(folder=folder))
     url = f"http://127.0.0.1:{port}"
-    print(f"Film Look Studio running at {url}  (Ctrl+C to stop)")
+    print(f"Pyro Lab {__version__} running at {url}  (Ctrl+C to stop)")
     if open_browser:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")

@@ -1,15 +1,33 @@
-# Film Look Studio
+# Pyro Lab (formerly Film Look Studio)
+
+Version in `filmlook/__init__.py` (`__version__`, now 0.1.1; shown in ⚙ Settings and About). Bump it for each
+release to friends. The Python package stays `filmlook`; the bundle id stays com.andrewchew.filmlookstudio (keeps
+WKWebView prefs and macOS permissions). Keychain service names are still "Film Look Studio – …" (internal).
+
+- Renaming from the old name: `filmlook.app_folder()` only *chooses* the new folder or the old one; it never moves
+  anything (importing the code from tests/PyInstaller once moved the live library under a running app). The one-time
+  rename of ~/Library/Application Support/Film Look Studio and ~/Pictures/Pyro Lab Essays happens only in
+  `mac-app/launch.sh start`, before the server starts. A stray, empty "Film Look Studio" support folder from that
+  incident (30 Nov 2026) was left in place.
+- Standalone app for friends: `mac-app/make_dmg.sh` → dist/Pyro Lab <version>.dmg (~180 MB, Apple Silicon, ad hoc
+  signed, not notarised: friends use Privacy & Security › Open Anyway; see the dmg's "Read me first.txt"). PyInstaller
+  (`packaging/pyrolab-server.spec`, entry `packaging/pyrolab_server.py`, sets SSL_CERT_FILE to certifi) puts the
+  server in Contents/Resources/server; exiftool (Homebrew libexec, perl modules Image + File, shebang /usr/bin/perl) in
+  Resources/exiftool, put on PATH by Resources/launch.sh. Built-in looks only (not looks/user); in the frozen app user
+  looks are saved in <library>/looks. The search model (~1.4 GB) downloads on the first scan. Nothing personal goes in.
+- Publish is hidden unless ⚙ Settings › Website › "Show Publish" is on (`show_publish`; default on only where a
+  website was connected before). `body.nopub` hides #lbPublish, the Essays "Website draft" tab and `.pubOnly`.
 
 Local app that applies film looks to RAW (DNG) photos, previews them, and exports
 full-resolution JPGs. Owner: Andrew (street photographer, Leica Q3 43, macOS).
 
 - When Andrew asks for grading help (suggest a look, tweak in plain English, match a
   reference or a photographer, export, make a LUT), use the `grade` skill.
-- Mac app: `mac-app/make_app.sh` builds /Applications/Film Look Studio.app + a Desktop alias: a native Swift app
-  (`mac-app/FilmLookStudio.swift`, swiftc; project folder in Info.plist FLSProjectDir) with its own window (WKWebView on
+- Mac app: `mac-app/make_app.sh` builds /Applications/Pyro Lab.app + a Desktop alias (removes the old Film Look Studio.app it built): a native Swift app
+  (`mac-app/PyroLab.swift`, swiftc; project folder in Info.plist FLSProjectDir) with its own window (WKWebView on
   http://127.0.0.1:8765, size remembered), Dock icon and menu bar (Edit, View zoom/reload, Help › Open in Browser / Show
-  Log). It runs `mac-app/launch.sh start` (server in the background with `--auto-stop`, log in ~/Library/Logs/Film Look
-  Studio.log; readiness checked over HTTP — lsof triggers macOS permission prompts). ⌘Q / closing the window posts
+  Log). It runs `mac-app/launch.sh start` (server in the background with `--auto-stop`, log in ~/Library/Logs/Pyro
+  Lab.log; readiness checked over HTTP — lsof triggers macOS permission prompts). ⌘Q / closing the window posts
   `/api/quit`; if a job runs it finishes in the background. The page hides its Quit button there (`NATIVE`, via the
   `fls` message handler). JS alert/confirm/prompt, file choosers, downloads (→ ~/Downloads) and other sites / new
   windows (→ default browser) are handled by the Swift delegate. `--auto-stop` stops after 10 min with no page open
@@ -61,12 +79,12 @@ full-resolution JPGs. Owner: Andrew (street photographer, Leica Q3 43, macOS).
   Cull summary lists `cull.second_look` frames. Cull Compare (C / Compare button): two frames of the
   group at 100% from `/api/cull/full`, panned together by a shared centre fraction (`CMP`); P/X/0–5 mark the chosen side.
 - `filmlook/library/` – searchable archive. Database + thumbnails live in
-  `~/Library/Application Support/Film Look Studio/` (internal disk; never write next to photos).
+  `~/Library/Application Support/Pyro Lab/` (internal disk; never write next to photos).
   `db.py` schema (photos ← files, sidecars, embeddings; later features attach to `photos.id`),
   `drives.py` (drives by volume UUID; offline = not mounted), `scan.py` (incremental, stoppable),
   `pairing.py` (RAW + copies + exported JPGs = one photo; a camera JPG from RAW+JPG mode — firmware in
   Software, modify time = capture time, no editor history, not in graded/ — joins as role 'camera' and doesn't
-  make the photo graded; the app's exports get Software=Film Look Studio), `sidecars.py` (ON1/XMP, read only),
+  make the photo graded; the app's exports get Software=Pyro Lab <version>; old exports say Film Look Studio), `sidecars.py` (ON1/XMP, read only),
   `thumbs.py` (embedded RAW previews), `vision.py` (SigLIP 2 on MPS, categories),
   `index.py`, `search.py` (`understand` splits a search: years/months filter, colour words use `colours.py`
   shares (B&W = graded versions via `colours.graded_bw`), shoot-folder words boost that shoot, the rest goes
@@ -80,7 +98,8 @@ full-resolution JPGs. Owner: Andrew (street photographer, Leica Q3 43, macOS).
   use it, so they always agree; every change is logged in `cull_log`).
   `browse.py` (Library's shoot list / graded thumbs / Finder helpers: "Show in Finder" selects originals +
   copies + sidecars via osascript so YOU delete in Finder — the app never deletes; after a rescan,
-  photos whose original is gone can be forgotten). `pairing.py` accepts whole-hour time-zone
+  photos whose original is gone can be forgotten; no scan needed: `browse.recheck` / `/api/browse/recheck` stats the shown photos'
+  files after every Library list (`lbRecheck`) and when the window regains focus, flipping `files.missing` both ways). `pairing.py` accepts whole-hour time-zone
   shifts when names match (-IG exports); `scan.merge_into_owner` keeps marks/essay places on merge.
   `essay.py` (photo essays: display image = newest graded export else library thumb; per-photo
   shape/colour/light/gesture/pace features; shot size `shot_scale` (close/medium/full/wide + sure: Vision
@@ -91,7 +110,7 @@ full-resolution JPGs. Owner: Andrew (street photographer, Leica Q3 43, macOS).
   brief with variety, B&W via `is_mono`, theme words steer; Library → Make an essay / Add to essay…). Essays tab: strip / contact sheet / spreads (page 1 alone on the right), drag, lock,
   undo, versions. `essay_out.py`: PDF contact sheet (thumbnails, works offline) and numbered export
   (01_title.jpg: graded JPG resized, else RAW + essay look + crop via `engine.render_full`) into a
-  new folder under ~/Pictures/Film Look Studio Essays; waits while a drive is offline. `essay_book.py`:
+  new folder under ~/Pictures/Pyro Lab Essays; waits while a drive is offline. `essay_book.py`:
   print-ready book PDF (A4 / 8x10, portrait / landscape; border or full-bleed; cover, captions, page
   numbers, index, 3 mm bleed with TrimBox) following the spreads, 300 dpi, streamed page by page
   (own tiny PDF writer, one JPEG per page). `printing`: screen / printer (cover + inside pages files) / duplex /
@@ -117,7 +136,7 @@ full-resolution JPGs. Owner: Andrew (street photographer, Leica Q3 43, macOS).
   date line `publish.story_date`. Preview (/api/essays/{id}/preview) imitates it using the live theme style.css from his site.
 - `filmlook/appsettings.py` – ⚙ Settings: defaults (look, export size/quality), storage (preview cache
   capped, default 4 GB, trimmed on start and as it grows; views; old DB copies), backups of your work to
-  <drive>/Film Look Studio Backups (newest 10). Header: activity indicator (`/api/activity`), ? shortcuts.
+  <drive>/Pyro Lab Backups (older ones in Film Look Studio Backups) (newest 10). Header: activity indicator (`/api/activity`), ? shortcuts.
 - Essays panel groups: Arrange (pairs, bench, fill the gap) · Brief · Output (export, book PDF, contact
   sheet, publish). Essays are made from the Library only. Grade: undo/redo, copy/paste a grade, double-click
   a slider to reset, list filter, Next not graded, before/after split; when a camera JPG sits beside the RAW

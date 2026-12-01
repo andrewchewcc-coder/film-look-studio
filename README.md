@@ -1,4 +1,6 @@
-# Film Look Studio
+# Pyro Lab
+
+(Formerly Film Look Studio.) Friends: download the .dmg, drag Pyro Lab to Applications, and follow "Read me first.txt".
 
 Point it at a folder of DNG files, see each photo in your favourite film looks side by
 side, tweak, and export full-resolution JPG copies. Runs entirely on your Mac and is free.

@@ -101,7 +101,7 @@ def _request(method, path, s=None, password=None, data=None, headers=None, query
     if query:
         url += ("&" if "?" in url else "?") + urllib.parse.urlencode(query)
     token = base64.b64encode(f"{s['user']}:{password.replace(' ', '')}".encode()).decode()
-    h = {"Authorization": f"Basic {token}", "Accept": "application/json", "User-Agent": "FilmLookStudio/1.0"}
+    h = {"Authorization": f"Basic {token}", "Accept": "application/json", "User-Agent": "PyroLab/0.1"}
     h.update(headers or {})
     body = raw
     if data is not None:

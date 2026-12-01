@@ -45,7 +45,7 @@ def apply(img, table):
 def write_cube(recipe, path, size=33, match_src=None):
     table = bake(recipe, size, match_src)
     lines = [f'TITLE "{recipe.get("name", "Film Look")}"',
-             "# Made with Film Look Studio. Grain and vignette are not part of a LUT.",
+             "# Made with Pyro Lab. Grain and vignette are not part of a LUT.",
              f"LUT_3D_SIZE {size}", "DOMAIN_MIN 0.0 0.0 0.0", "DOMAIN_MAX 1.0 1.0 1.0"]
     lines += [f"{r:.6f} {g:.6f} {b:.6f}" for r, g, b in table]
     path = Path(path)

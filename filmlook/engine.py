@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageCms, ImageDraw, ImageFont
 
+from . import APP_NAME, __version__
 from . import detail, geometry, lut, pipeline, raw
 
 CACHE_DIR = Path.home() / ".cache" / "filmlook"
@@ -315,7 +316,7 @@ def copy_metadata(src, dst):
         [exiftool, "-q", "-q", "-overwrite_original", "-TagsFromFile", str(src),
          "-all:all", "-unsafe", "--icc_profile:all", "--PreviewImage", "--ThumbnailImage",
          "--JpgFromRaw", "--OtherImage", "-Orientation=1", "-n",
-         "-Software=Film Look Studio", str(dst)],   # not the camera firmware: the Library counts it as graded
+         f"-Software={APP_NAME} {__version__}", str(dst)],   # not the camera firmware: the Library counts it as graded
         check=False, capture_output=True,
     )
     return True

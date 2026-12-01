@@ -6,5 +6,8 @@ under LIBRARY_DIR. Photo folders on external drives are only ever read.
 import os
 from pathlib import Path
 
-LIBRARY_DIR = Path(os.environ.get(
-    "FILMLOOK_LIBRARY", Path.home() / "Library" / "Application Support" / "Film Look Studio"))
+from filmlook import APP_NAME, OLD_NAME, app_folder
+
+_SUPPORT = Path.home() / "Library" / "Application Support"
+LIBRARY_DIR = (Path(os.environ["FILMLOOK_LIBRARY"]) if os.environ.get("FILMLOOK_LIBRARY")
+               else app_folder(_SUPPORT / APP_NAME, _SUPPORT / OLD_NAME))

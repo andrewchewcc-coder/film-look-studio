@@ -1,12 +1,15 @@
-// Film Look Studio as a real Mac app: its own window (no browser bars), Dock icon and menu bar.
-// It starts the local server with mac-app/launch.sh (unchanged), then shows http://127.0.0.1:8765 in a
-// WKWebView. Built by make_app.sh with swiftc; the project folder comes from Info.plist (FLSProjectDir).
+// Pyro Lab as a real Mac app: its own window (no browser bars), Dock icon and menu bar.
+// It starts the local server with launch.sh, then shows http://127.0.0.1:8765 in a WKWebView. Built by
+// make_app.sh with swiftc. Two kinds of build:
+//   - for this Mac's project folder (Info.plist FLSProjectDir): runs mac-app/launch.sh from the project;
+//   - standalone (make_dmg.sh, for friends): everything is inside the app, Contents/Resources/launch.sh.
 //   Window: size and place remembered. Close the window or ⌘Q = quit (the server stops when nothing runs).
 //   Links to other sites and "open in a new tab" go to your normal browser; downloads go to ~/Downloads.
 import Cocoa
 import WebKit
 
 let appURL = URL(string: "http://127.0.0.1:8765/")!
+let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Pyro Lab"
 
 // The page's web view, remembering the last mouse-down so a drag that starts in the page (a photo dragged out
 // to the Desktop, a folder, a mail) can be handed to macOS as a real file drag.
@@ -68,13 +71,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                           backing: .buffered, defer: false)
-        window.title = "Film Look Studio"
+        window.title = appName
         window.titlebarAppearsTransparent = false
         window.minSize = NSSize(width: 900, height: 600)
         window.center()
         window.setFrameAutosaveName("FilmLookStudioMain")             // remembers size and place
         let box = NSView()
-        note = NSTextField(labelWithString: "Starting Film Look Studio…")
+        note = NSTextField(labelWithString: "Starting \(appName)…")
         note.font = .systemFont(ofSize: 15)
         note.textColor = .secondaryLabelColor
         note.translatesAutoresizingMaskIntoConstraints = false
@@ -94,8 +97,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
 
     func projectDir() -> String { Bundle.main.object(forInfoDictionaryKey: "FLSProjectDir") as? String ?? "" }
 
+    func launcher() -> String {
+        let inside = (Bundle.main.resourcePath ?? "") + "/launch.sh"
+        return FileManager.default.fileExists(atPath: inside) ? inside : projectDir() + "/mac-app/launch.sh"
+    }
+
     func startServer() {
-        let script = projectDir() + "/mac-app/launch.sh"
+        let script = launcher()
         DispatchQueue.global().async {
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/bin/bash")
@@ -109,10 +117,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     }
 
     func startFailed() {
-        note.stringValue = "Film Look Studio didn't start."
+        note.stringValue = "\(appName) didn't start."
         let a = NSAlert()
-        a.messageText = "Film Look Studio didn't start"
-        a.informativeText = "The first time, macOS asks whether it may use your Documents folder (where the app lives) and your external drives (your photos). Click Allow for both — the boxes can hide behind other windows.\n\nIf you clicked Don't Allow: open Privacy Settings › Files and Folders, find Film Look Studio and switch on Documents Folder and Removable Volumes. Then open the app again."
+        a.messageText = "\(appName) didn't start"
+        a.informativeText = "The first time, macOS asks whether it may use your folders and your external drives (your photos). Click Allow — the boxes can hide behind other windows.\n\nIf you clicked Don't Allow: open Privacy Settings › Files and Folders, find \(appName) and switch on Documents Folder and Removable Volumes. Then open the app again.\n\nStill stuck? Help › Show Log says what went wrong."
         a.addButton(withTitle: "OK"); a.addButton(withTitle: "Open Privacy Settings")
         if a.runModal() == .alertSecondButtonReturn {
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders")!)
@@ -124,7 +132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     func webView(_ w: WKWebView, didFail nav: WKNavigation!, withError e: Error) { retryLoad() }
     func webView(_ w: WKWebView, didFailProvisionalNavigation nav: WKNavigation!, withError e: Error) { retryLoad() }
     func retryLoad() {                                                 // server restarting: try again shortly
-        note.isHidden = false; note.stringValue = "Waiting for Film Look Studio…"
+        note.isHidden = false; note.stringValue = "Waiting for \(appName)…"
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.web.load(URLRequest(url: appURL)) }
     }
 
@@ -148,7 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         if !busy.isEmpty {
             let a = NSAlert()
             a.messageText = "Still working on: " + busy.joined(separator: ", ")
-            a.informativeText = "It will finish in the background, then Film Look Studio stops by itself. Open the app again any time to see how it's going."
+            a.informativeText = "It will finish in the background, then \(appName) stops by itself. Open the app again any time to see how it's going."
             a.addButton(withTitle: "Quit"); a.addButton(withTitle: "Cancel")
             if a.runModal() != .alertFirstButtonReturn { return .terminateCancel }
         }
@@ -247,7 +255,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     @objc func zoomReset(_ s: Any?) { web.pageZoom = 1.0 }
     @objc func openInBrowser(_ s: Any?) { NSWorkspace.shared.open(appURL) }
     @objc func showLog(_ s: Any?) {
-        NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory() + "/Library/Logs/Film Look Studio.log"))
+        NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory() + "/Library/Logs/\(appName).log"))
     }
 
     func buildMenu() {
@@ -259,12 +267,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         func item(_ t: String, _ a: Selector?, _ k: String = "", _ mods: NSEvent.ModifierFlags = .command, target: AnyObject? = nil) -> NSMenuItem {
             let i = NSMenuItem(title: t, action: a, keyEquivalent: k); i.keyEquivalentModifierMask = mods; i.target = target; return i
         }
-        sub("Film Look Studio", [
-            item("About Film Look Studio", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), .separator(),
-            item("Hide Film Look Studio", #selector(NSApplication.hide(_:)), "h"),
+        sub(appName, [
+            item("About \(appName)", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), .separator(),
+            item("Hide \(appName)", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             item("Show All", #selector(NSApplication.unhideAllApplications(_:))), .separator(),
-            item("Quit Film Look Studio", #selector(NSApplication.terminate(_:)), "q")])
+            item("Quit \(appName)", #selector(NSApplication.terminate(_:)), "q")])
         // Edit: cut / copy / paste for text boxes. ⌘Z and ⌘C / ⌘V on photos still reach the page first.
         sub("Edit", [
             item("Undo", Selector(("undo:")), "z"), item("Redo", Selector(("redo:")), "z", [.command, .shift]), .separator(),
