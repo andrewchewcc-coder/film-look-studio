@@ -987,14 +987,10 @@ def browse_graded(photo_id: int):
 @app.get("/api/browse/graded_full/{photo_id}")
 def browse_graded_full(photo_id: int):
     """The graded JPG itself, full size, for 100% zoom in the Library viewer."""
-    from .library import drives
-    c = _lib().con()
-    mounts = drives.online_mounts(c)
-    for r in c.execute("""SELECT drive_id, rel_path FROM files WHERE photo_id=? AND role='export' AND kind='jpg'
-                          AND missing=0 ORDER BY size DESC""", (photo_id,)):   # the largest (not an Instagram copy)
-        if r["drive_id"] in mounts and (Path(mounts[r["drive_id"]]) / r["rel_path"]).exists():
-            return FileResponse(Path(mounts[r["drive_id"]]) / r["rel_path"], media_type="image/jpeg",
-                                headers={"Cache-Control": "no-cache"})
+    from .library import essay
+    p = essay.full_export(_lib().con(), photo_id)
+    if p:
+        return FileResponse(p, media_type="image/jpeg", headers=_RECHECK)
     raise HTTPException(409, "The graded JPG's drive is offline.")
 
 

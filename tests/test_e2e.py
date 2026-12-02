@@ -183,6 +183,20 @@ def test_click_through_every_tab(app):
               await new Promise(r => setTimeout(r, 500));
             if (!S.photos.filter(n => S.ticked.has(n)).every(n => S.exported.has(n))) throw new Error("copy + export ticked didn't export");
             tickAll(false);
+            // Re-grade + re-export one photo: the Library must show the new picture, not the one it already had
+            const pid = (await (await api("/api/photo_id?" + q({ name: S.photos[0] }))).json()).id;
+            const libSrc = async () => { setTab("lib"); $("lbWhere").value = ""; $("lbView").value = "graded"; await runSearch();
+              const i = L.photos.findIndex(r => r.id === pid); if (i < 0) throw new Error("re-export: photo not listed");
+              lbOpenViewer(i); const im = $("brVImgs").querySelector("img"); await im.decode();
+              const c = document.createElement("canvas"); c.width = c.height = 8; const g = c.getContext("2d"); g.drawImage(im, 0, 0, 8, 8);
+              const px = [...g.getImageData(0, 0, 8, 8).data].reduce((a, b) => a + b, 0); lbCloseViewer(); return px; };
+            for (let k = 0; k < 60 && (await (await api("/api/library/state")).json()).job.running; k++) await new Promise(r => setTimeout(r, 500));
+            const was = await libSrc(); setTab("grade");
+            const r2 = await (await api("/api/export", esJSON({ names: [S.photos[0]], look: S.look, adjust: { ...S.adjust, exposure: -2 }, own: false }))).json();
+            for (let k = 0; k < 120 && !(await (await api("/api/jobs/" + r2.job)).json()).finished; k++) await new Promise(r => setTimeout(r, 500));
+            await exportsSeen();
+            const now = await libSrc(); setTab("grade");
+            if (!(now < was * 0.97)) throw new Error(`re-export: the Library still shows the old picture (${was} → ${now})`);
             const rec = await (await api("/api/library/recent?days=7")).json();         // Recent work shelf + view
             if (!rec.total) throw new Error("recent work is empty after an export");
             await lbShelfLoad(); await lbRecentOpen(rec.results[0].id); lbCloseViewer();

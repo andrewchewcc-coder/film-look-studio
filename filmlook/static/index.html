@@ -2052,9 +2052,24 @@ async function exportNames(names, own = false) {
       if (j.done < j.total) { status(`Exporting ${j.done + 1}/${j.total}: ${j.current}`); return setTimeout(poll, 800); }
       status(`Done. Saved ${j.total} JPG(s), e.g. ${j.outputs[0]}`);
       names.forEach(n => { S.exported.add(n); S.stale.delete(n); }); document.querySelectorAll(".thumb").forEach(thumbStatus);   // now graded
+      exportsSeen();
     };
     poll();
   } catch (e) { status(e.message, true); }
+}
+
+// A new export has to be scanned before the Library and Essays know it. Then give the pictures new addresses: the
+// window keeps a picture it has already shown under the same address, so the old grade would stay on screen.
+let PICV = Date.now();
+async function exportsSeen() {
+  try {
+    for (let k = 0; k < 600; k++) {
+      await new Promise(r => setTimeout(r, 1000));
+      if (!(await (await api("/api/library/state")).json()).job.running) break;
+    }
+  } catch (e) { return; }
+  PICV = Date.now();
+  if (!$("libView").hidden) libRefresh();
 }
 
 $("open").onclick = () => { S.fromLib = false; openPicker("grade"); };
@@ -2603,7 +2618,7 @@ function describe(r) {
     r.shutter ? (r.shutter < 1 ? "1/" + Math.round(1 / r.shutter) : r.shutter + "s") : "", r.iso ? "ISO " + r.iso : ""];
   return bits.filter(Boolean).join(" · ");
 }
-function lbThumb(r) { return $("lbView").value === "graded" && r.graded ? `/api/browse/thumb/${r.id}?v=2` : `/api/library/thumb/${r.id}`; }
+function lbThumb(r) { return $("lbView").value === "graded" && r.graded ? `/api/browse/thumb/${r.id}?v=2&e=${r.gv || 0}` : `/api/library/thumb/${r.id}`; }
 function cell(r, i) {
   const d = document.createElement("div");
   d.className = "cell" + (r.online ? "" : " offline") + (r.mark === "reject" ? " rejected" : "") + (L.sel.has(r.id) ? " sel" : "")
@@ -3270,7 +3285,7 @@ function lbOpenViewer(i) { L.view = i; L.orig = $("lbView").value === "original"
 function lbViewRender() {
   const r = L.photos[L.view]; if (!r) return;
   L.zoomed = false;
-  const graded = `/api/browse/graded/${r.id}?v=2`, orig = `/api/cull/view/${r.id}`;
+  const graded = `/api/browse/graded/${r.id}?v=2&e=${r.gv || 0}`, orig = `/api/cull/view/${r.id}`;
   $("brVImgs").innerHTML = r.graded && L.side
     ? `<figure><img src="${orig}"><figcaption>Original</figcaption></figure><figure><img src="${graded}"><figcaption>Graded</figcaption></figure>`
     : `<figure><img src="${r.graded && !L.orig ? graded : orig}"><figcaption>${r.graded ? (L.orig ? "Original (G for graded)" : "Graded (G for original)") : "Not graded yet"}</figcaption></figure>`;
@@ -3284,7 +3299,7 @@ function lbViewRender() {
   $("brVName").textContent = `${L.view + 1} / ${L.photos.length}`;
   $("brVShoot").textContent = r.folder || "";
   lbViewPanel(r);
-  const n = L.photos[L.view + 1]; if (n) { const im = new Image(); im.src = n.graded && !L.orig ? `/api/browse/graded/${n.id}?v=2` : `/api/cull/view/${n.id}`; }
+  const n = L.photos[L.view + 1]; if (n) { const im = new Image(); im.src = n.graded && !L.orig ? `/api/browse/graded/${n.id}?v=2&e=${n.gv || 0}` : `/api/cull/view/${n.id}`; }
 }
 // Everything about the photo in one place: decision, stars, graded, (reasons), details, actions.
 function lbViewPanel(r) {
@@ -3352,7 +3367,7 @@ function lbZoom(fx = 0.5, fy = 0.5) {
     setTimeout(() => note.classList.add("gone"), 3000);
   };
   im.onerror = () => { $("brZoomNote").textContent = "Couldn't load the full-size photo (is the drive plugged in?)."; };
-  im.src = graded ? `/api/browse/graded_full/${r.id}` : `/api/cull/full/${r.id}`;
+  im.src = graded ? `/api/browse/graded_full/${r.id}?e=${r.gv || 0}` : `/api/cull/full/${r.id}`;
   let drag = null, moved = false;
   box.onpointerdown = (e) => { drag = { x: e.clientX, y: e.clientY, l: box.scrollLeft, t: box.scrollTop }; moved = false; box.setPointerCapture(e.pointerId); };
   box.onpointermove = (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
@@ -4709,7 +4724,7 @@ async function esList() {
   $("esList").innerHTML = rows.length ? "" : "None yet.";
   for (const r of rows) {
     const d = document.createElement("div"); d.className = "esItem" + (r.id === ES.id ? " on" : "");
-    d.innerHTML = `${r.cover ? `<img class="esCover" src="/api/essays/thumb/${r.cover}?v=2" alt="" loading="lazy">` : `<span class="esCover"></span>`}
+    d.innerHTML = `${r.cover ? `<img class="esCover" src="/api/essays/thumb/${r.cover}?v=${PICV}" alt="" loading="lazy">` : `<span class="esCover"></span>`}
       <div><b>${esc(r.name)}</b><small>${r.count} photo${r.count === 1 ? "" : "s"}${r.target && r.target !== r.count ? ` of ${r.target}` : ""} · ${esWhen(r.updated)}</small></div>`;
     d.onclick = () => esLoad(r.id);
     $("esList").appendChild(d);
@@ -4818,7 +4833,7 @@ function esCard(p, i, opts = {}) {
   const d = document.createElement("div");
   d.className = "esCard" + (p.locked ? " locked" : ""); d.draggable = !p.locked; d.dataset.i = i;
   d.title = (p.why && p.why.length ? "Chosen because: " + p.why.join(" · ") + "\n" : "") + p.name;
-  d.innerHTML = `<img src="/api/essays/thumb/${p.id}?v=2" alt="" draggable="false"><span class="num">${i + 1}</span>
+  d.innerHTML = `<img src="/api/essays/thumb/${p.id}?v=${PICV}" alt="" draggable="false"><span class="num">${i + 1}</span>
     <span class="tools"><button class="lk ${p.locked ? "on" : ""}" title="${p.locked ? "Unlock" : "Lock in place"}">${p.locked ? "🔒" : "🔓"}</button><button class="rp" title="Suggest a replacement from the bench">⇄</button><button class="rm" title="Remove from the essay">✕</button></span>
     ${p.image === "graded" ? `<span class="gr" title="Shown as your graded JPG">graded</span>` : ""}
     ${opts.titles ? `<input class="ttl" placeholder="Title" value="${esc(p.title || "")}">` : `<div class="cap">${esc(p.title || p.name)}</div>`}`;
@@ -4876,7 +4891,7 @@ function esRender() {
         const page = document.createElement("div");
         page.className = "esPage " + (side ? "right" : "left") + (pg ? "" : " blank");
         if (pg) {
-          page.innerHTML = `<img src="/api/essays/thumb/${pg.p.id}?v=2" alt="" draggable="false"><span class="pn">${pg.i + 1}</span>`;
+          page.innerHTML = `<img src="/api/essays/thumb/${pg.p.id}?v=${PICV}" alt="" draggable="false"><span class="pn">${pg.i + 1}</span>`;
           page.querySelector("img").addEventListener("load", () => esFitPage(page));
           page.draggable = !pg.p.locked; page.dataset.i = pg.i;
           page.addEventListener("dragstart", (e) => e.dataTransfer.setData("text/plain", String(pg.i)));
@@ -5174,7 +5189,7 @@ async function esPanel(which) {
   // A fresh box per request: an older, slower request then writes into a box no longer shown.
   const P = document.createElement("div"); P.style.display = "contents"; P.textContent = "Looking…";
   $("esPanelBody").replaceChildren(P);
-  const thumb = (id) => `<img src="/api/essays/thumb/${id}?v=2" alt="">`;
+  const thumb = (id) => `<img src="/api/essays/thumb/${id}?v=${PICV}" alt="">`;
   const num = (id) => ES.photos.findIndex(p => p.id === id) + 1;
   try {
     if (which === "check") {
@@ -5354,7 +5369,7 @@ async function esBenchPanel(P) {
   for (const x of r.results) {
     const d = document.createElement("div"); d.className = "esCand";
     const n = x.like ? num(x.like) : 0;
-    d.innerHTML = `<img src="/api/essays/thumb/${x.id}?v=2" alt="" title="${esc(x.name)}"><div class="why">${esc(x.reason)}${n ? ` (#${n})` : ""}</div>
+    d.innerHTML = `<img src="/api/essays/thumb/${x.id}?v=${PICV}" alt="" title="${esc(x.name)}"><div class="why">${esc(x.reason)}${n ? ` (#${n})` : ""}</div>
       <div class="acts"><button class="add">Add</button>${n ? `<button class="sw">Swap for #${n}</button>` : ""}</div>`;
     d.querySelector(".add").onclick = async () => { await esPutIn(x.id, ES.gap); ES.gap = null; d.remove(); };
     const sw = d.querySelector(".sw");
@@ -5367,11 +5382,11 @@ async function esReplacePanel(P) {
   document.querySelector('#esPanelTabs [data-p="replace"]').hidden = false;
   if (k < 0) { P.textContent = "Click ⇄ on a photo to see replacements for it."; return; }
   const rs = await (await api(`/api/essays/${ES.id}/replace/${pid}`)).json();
-  P.innerHTML = `<div class="esCand"><img src="/api/essays/thumb/${pid}?v=2" alt=""><div class="why">Replacements for #${k + 1}, from the bench</div></div>`;
+  P.innerHTML = `<div class="esCand"><img src="/api/essays/thumb/${pid}?v=${PICV}" alt=""><div class="why">Replacements for #${k + 1}, from the bench</div></div>`;
   if (!rs.length) P.insertAdjacentHTML("beforeend", `<div class="esCand"><div class="why">Nothing on the bench fits here.</div></div>`);
   for (const x of rs) {
     const d = document.createElement("div"); d.className = "esCand";
-    d.innerHTML = `<img src="/api/essays/thumb/${x.id}?v=2" alt="" title="${esc(x.name)}"><div class="why">${esc(x.reasons.join(" · "))}</div>
+    d.innerHTML = `<img src="/api/essays/thumb/${x.id}?v=${PICV}" alt="" title="${esc(x.name)}"><div class="why">${esc(x.reasons.join(" · "))}</div>
       <div class="acts"><button>Swap in</button></div>`;
     d.querySelector("button").onclick = async () => {
       if (ES.photos[k] && ES.photos[k].locked) return $("esNote").textContent = "That photo is locked — unlock it first.";
@@ -5573,7 +5588,7 @@ async function esPublishForm(F, conn) {
       ${connected ? `<button id="pbAltGo">${have ? "Rewrite" : "Write"} alt text with Claude${est !== null ? ` (about $${est.toFixed(2)})` : ""}</button>` : `<span class="small">Connect Claude in ⚙ Settings to have it written for you.</span>`}
       ${have ? `<button id="pbAltShow">${A.dataset.open ? "Hide" : "Show / edit"}</button>` : ""}</div><div id="pbAltList"></div>`;
     const list = () => {
-      $("pbAltList").innerHTML = ES.photos.map((p, k) => `<div class="esRow" style="align-items:center"><img src="/api/essays/thumb/${p.id}?v=2" alt="" style="height:44px;border-radius:3px">
+      $("pbAltList").innerHTML = ES.photos.map((p, k) => `<div class="esRow" style="align-items:center"><img src="/api/essays/thumb/${p.id}?v=${PICV}" alt="" style="height:44px;border-radius:3px">
         <span class="small">#${k + 1}</span><input type="text" data-id="${p.id}" value="${esc(pbAlt[p.id] || "")}" maxlength="250" placeholder="Describe the photo" style="flex:1"></div>`).join("");
       $("pbAltList").querySelectorAll("input").forEach(i => i.addEventListener("input", () => { pbAlt[i.dataset.id] = i.value; save(); }));
     };

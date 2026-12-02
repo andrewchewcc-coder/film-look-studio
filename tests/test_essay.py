@@ -193,7 +193,7 @@ def test_slideshow_slides_are_cached_and_follow_regrades(tmp_path, monkeypatch):
     monkeypatch.setattr(essay_out, "plan", lambda c, eid: [{"photo_id": 7, "online": True, "src": str(jpg), "kind": "graded"},
                                                            {"photo_id": 8, "online": False, "src": None, "kind": "raw"}])
     monkeypatch.setattr(essay_out.drives, "online_mounts", lambda c: {})
-    monkeypatch.setattr(essay_book, "_largest_export", lambda c, pid, m: jpg)
+    monkeypatch.setattr(essay, "full_export", lambda c, pid, m=None: jpg)
     calls = []
     monkeypatch.setattr(essay_book, "photo_image", lambda c, it, r, edge: calls.append(edge) or Image.open(jpg).convert("RGB"))
     cache = tmp_path / "slides"

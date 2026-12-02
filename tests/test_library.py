@@ -416,6 +416,33 @@ def test_deleted_in_finder_is_noticed_without_a_scan(tmp_path, monkeypatch):
     assert browse.deleted_count(con) == 0
 
 
+def test_newest_export_is_the_one_shown(tmp_path, monkeypatch):
+    import os
+    from filmlook.library import browse, essay
+    shoot = tmp_path / "photos" / "2025 01 01 Test"
+    (shoot / "graded").mkdir(parents=True)
+    (shoot / "A.dng").write_bytes(b"raw-a" * 1000)
+    def export(name, data, t):
+        (shoot / "graded" / name).write_bytes(data)
+        os.utime(shoot / "graded" / name, (t, t))
+    monkeypatch.setattr(scan, "read_exif", lambda paths: {})
+    monkeypatch.setattr(scan.drives, "_volume_info", lambda mount: ("TEST-UUID", "Test"))
+    con = db.connect(tmp_path / "lib.db")
+    scan.add_root(con, tmp_path / "photos")
+    export("A_look.jpg", b"first" * 2000, 1_700_000_000)
+    scan.scan(con)
+    a = browse.photos(con, browse.shoots(con)[0]["id"])[0]
+    export("A_look-2.jpg", b"second" * 1500, 1_700_000_500)         # re-graded: a little smaller, but newer
+    scan.scan(con)
+    b = browse.photos(con, browse.shoots(con)[0]["id"])[0]
+    assert a["id"] == b["id"] and b["gv"] > a["gv"]                  # new address for the picture
+    assert essay.display_source(con, a["id"])[1].name == "A_look-2.jpg"
+    assert essay.full_export(con, a["id"]).name == "A_look-2.jpg"
+    export("A-IG.jpg", b"ig" * 100, 1_700_000_900)                  # a small web copy is never the 100% / print version
+    scan.scan(con)
+    assert essay.full_export(con, a["id"]).name == "A_look-2.jpg"
+
+
 def test_new_shoots_notice(tmp_path, monkeypatch):
     base = tmp_path / "photos"
     shoot = base / "2025 01 01 Test"

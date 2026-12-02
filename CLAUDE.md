@@ -1,6 +1,6 @@
 # Pyro Lab (formerly Film Look Studio)
 
-Version in `filmlook/__init__.py` (`__version__`, now 0.1.1; shown in ⚙ Settings and About). Bump it for each
+Version in `filmlook/__init__.py` (`__version__`, now 0.1.2; shown in ⚙ Settings and About). Bump it for each
 release to friends. The Python package stays `filmlook`; the bundle id stays com.andrewchew.filmlookstudio (keeps
 WKWebView prefs and macOS permissions). Keychain service names are still "Film Look Studio – …" (internal).
 
@@ -252,5 +252,8 @@ error. Extend it when adding a tab, panel or button that calls the server.
   JPG folder (`essay_out.plan` item `stale`, button opens them in Grade).
 - Per-photo picture URLs (`/api/library/thumb`, `/api/browse/thumb|graded`, `/api/cull/view`, `/api/essays/thumb`) send `Cache-Control: no-cache` (`_RECHECK`):
   their content changes under the same address after a re-export or re-crop. Don't give them a long max-age again (the window kept old exports for a day).
+  no-cache isn't enough: an open page reuses a picture it already showed under the same address. Library graded pictures carry `&e=${r.gv}` (newest
+  export's mtime, `search._shape`), essay thumbs `?v=${PICV}`; `exportsSeen()` waits for the scan after an export, bumps PICV and refreshes the Library.
+  100% zoom, book PDF and slideshow use `essay.full_export` (newest export at least 40% of the biggest one's size, so not the -IG copy; never just the biggest).
 - Grade ← Library goes back to the photo you were grading (`/api/photo_id` → `L.focusId`; `libRefresh` selects and centres it, or shows it in the big viewer if that was open).
   The Library's scroll is saved on leaving (`L.scroll`; a hidden panel loses scrollTop). Grade's top bar shows the current file name (`#curName`).

@@ -108,6 +108,8 @@ SELECT = """SELECT p.id, p.thumb, p.capture_time, p.camera, p.lens, p.focal_leng
                    m.flag AS mark, m.rating AS my_rating,
                    EXISTS (SELECT 1 FROM files f2 JOIN grades g2 ON g2.drive_id = f2.drive_id AND g2.rel_path = f2.rel_path
                            WHERE f2.photo_id = p.id) AS grade_id,
+                   (SELECT MAX(fx.mtime) FROM files fx WHERE fx.photo_id = p.id AND fx.role = 'export'
+                       AND fx.kind = 'jpg' AND fx.missing = 0) AS exported_at,
                    """ + _STALE + """ AS stale
             FROM photos p
             JOIN files f ON f.id = p.primary_file_id
@@ -128,7 +130,8 @@ def _shape(r, mounts, score=None):
             "path": f"{mount}/{r['rel_path']}" if mount else None,
             "score": None if score is None else round(float(score), 4),
             "mark": r["mark"], "my_rating": r["my_rating"], "edited": bool(r["grade_id"]),
-            "stale": bool(r["stale"])}
+            "stale": bool(r["stale"]),
+            "gv": int(r["exported_at"] or 0)}      # newest export: part of the graded picture's address
 
 
 _folder_cache = {"key": None, "words": None, "n": 0}

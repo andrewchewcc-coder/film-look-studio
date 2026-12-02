@@ -214,8 +214,7 @@ def slide_key(con, item, look):
     import hashlib
     import json
     from .. import edits
-    from .essay_book import _largest_export
-    exp = _largest_export(con, item["photo_id"], drives.online_mounts(con))
+    exp = essay.full_export(con, item["photo_id"], drives.online_mounts(con))
     if exp is not None:
         parts = ["graded", str(exp), Path(exp).stat().st_mtime]
     else:
@@ -228,7 +227,7 @@ def slide(con, essay_id, photo_id, cache_dir, edge=SLIDE_EDGE):
     """A full-screen-size JPEG of one essay photo as exports show it (cached on the internal
     disk). None when the photo isn't in the essay or its drive is offline."""
     from .. import engine, recipes
-    from .essay_book import _largest_export, photo_image
+    from .essay_book import photo_image
     it = next((i for i in plan(con, essay_id) if i["photo_id"] == photo_id), None)
     if it is None or not it["online"]:
         return None
@@ -238,7 +237,7 @@ def slide(con, essay_id, photo_id, cache_dir, edge=SLIDE_EDGE):
     dst = cache_dir / f"{photo_id}_{slide_key(con, it, look)}.jpg"
     if dst.exists():
         return dst
-    if _largest_export(con, photo_id, drives.online_mounts(con)) is not None:
+    if essay.full_export(con, photo_id, drives.online_mounts(con)) is not None:
         im = photo_image(con, it, recipes.load_look(look), edge)        # the graded JPG, resized
     else:                                       # not graded yet: Grade's fast large render (seconds, not a full decode)
         from .. import edits, geometry, raw

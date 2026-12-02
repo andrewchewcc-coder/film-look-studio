@@ -40,6 +40,18 @@ def display_source(con, photo_id):
     return "raw", (thumbs.path(t[0]) if t and t[0] else None), f"thumb:{t[0] if t else ''}"
 
 
+def full_export(con, photo_id, mounts=None):
+    """The newest full-size graded JPG that's there now (Path or None). Much smaller files are skipped:
+    those are Instagram / web copies, not for 100% zoom or print."""
+    mounts = drives.online_mounts(con) if mounts is None else mounts
+    rows = con.execute("""SELECT drive_id, rel_path, size FROM files WHERE photo_id=? AND role='export' AND kind='jpg'
+                          AND missing=0 ORDER BY mtime DESC""", (photo_id,)).fetchall()
+    there = [(Path(mounts[r["drive_id"]]) / r["rel_path"], r["size"]) for r in rows if r["drive_id"] in mounts]
+    there = [(p, size) for p, size in there if p.exists()]
+    biggest = max((size for _, size in there), default=0)
+    return next((p for p, size in there if size >= 0.4 * biggest), None)
+
+
 def _essay_thumb(photo_id, kind, path, key):
     """A 512 px copy of the display image on the internal disk (None if unavailable)."""
     ESSAY_THUMBS.mkdir(parents=True, exist_ok=True)

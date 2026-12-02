@@ -94,21 +94,11 @@ def _font(px, bold=False):
     return ImageFont.load_default()
 
 
-def _largest_export(con, photo_id, mounts):
-    for r in con.execute("""SELECT drive_id, rel_path FROM files WHERE photo_id=? AND role='export' AND kind='jpg'
-                            AND missing=0 ORDER BY size DESC""", (photo_id,)):
-        if r["drive_id"] in mounts:
-            p = Path(mounts[r["drive_id"]]) / r["rel_path"]
-            if p.exists():
-                return p
-    return None
-
-
 def photo_image(con, item, recipe, long_edge):
-    """The photo at print size: the largest graded JPG, else the RAW with its grade + crop."""
+    """The photo at print size: the newest full-size graded JPG, else the RAW with its grade + crop."""
     from .. import edits, engine
     mounts = drives.online_mounts(con)
-    exp = _largest_export(con, item["photo_id"], mounts)
+    exp = essay.full_export(con, item["photo_id"], mounts)
     if exp is not None:
         im = Image.open(exp)
         im.draft("RGB", (long_edge, long_edge))
