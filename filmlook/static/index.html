@@ -1228,7 +1228,8 @@ body.nopub #lbPublish, body.nopub #esPanelTabs [data-p="publish"], body.nopub .p
     <div class="small">Each photo remembers its own look, sliders and curve.</div>
   </div>
   <div id="gActions">
-    <div class="row"><button id="grUndo" title="Undo (⌘Z)">↶ Undo</button><button id="grRedo" title="Redo (⇧⌘Z)">↷ Redo</button><button id="reset">Reset all</button></div>
+    <div class="row"><button id="grUndo" title="Undo (⌘Z)">↶ Undo</button><button id="grRedo" title="Redo (⇧⌘Z)">↷ Redo</button><button id="reset" title="Every slider back to zero (the plain look)">Reset all</button></div>
+    <div class="row"><button id="grBack" hidden title="Your look, sliders and crop as they were when you exported this photo's JPG">↩ Back to exported version</button></div>
     <div class="row"><button id="grCopy" title="Copy this photo's look, sliders and curve (⌘C)">Copy grade</button><button id="grPaste" title="Give this photo the copied grade (⌘V)" disabled>Paste grade</button></div>
   </div>
   </div>
@@ -1865,7 +1866,7 @@ async function select(name) {
   camCheck(name);
   await loadEdit();                           // its own crop, look and sliders
   if (S.current !== name) return;
-  showLookInfo(); renderBig(); gradeTagLabel();
+  showLookInfo(); renderBig(); gradeTagLabel(); grBackShow();
 }
 // Each photo remembers its look and sliders (saved as you work, like the crop).
 let gradeTimer = null, gradePending = null;
@@ -1881,6 +1882,23 @@ function applyGrade(g) {
 // Undo / redo per photo: every remembered change is a step (⌘Z / ⇧⌘Z).
 S.hist = {};
 function grHist(name = S.current) { return S.hist[name] || (S.hist[name] = { undo: [], redo: [] }); }
+// Back to the exported version: the look, sliders and crop the photo's JPG was made with (an undo step).
+function grBackShow() {
+  const b = $("grBack"); if (!b) return;
+  b.hidden = !(S.current && S.exported && S.exported.has(S.current) && S.stale && S.stale.has(S.current));
+}
+async function grBack() {
+  if (!S.current) return;
+  const name = S.current;
+  saveGradeNow();
+  let r;
+  try { r = await (await api("/api/export_grade?" + q({ name }))).json(); } catch (e) { return status(e.message, true); }
+  if (S.current !== name) return;
+  const h = grHist(); h.undo.push(S.lastSaved); h.redo = [];
+  grSet({ look: S.looks.some(l => l.id === r.look) || r.look === "neutral" ? r.look : "neutral", adjust: r.adjust });
+  if (JSON.stringify(r.geometry) !== JSON.stringify(S.edit && S.edit.geometry)) await saveEdit(r.geometry, name);
+  status(`Back to the settings of ${r.file}. ⌘Z undoes it.`);
+}
 function grButtons() {
   const h = S.current ? grHist() : { undo: [], redo: [] };
   if ($("grUndo")) { $("grUndo").disabled = !h.undo.length; $("grRedo").disabled = !h.redo.length; }
@@ -1891,7 +1909,7 @@ function grSet(state) {                      // show a grade and remember it, wi
   S.gradeKey = gradeKey(); S.lastSaved = { look: S.look, adjust: JSON.parse(JSON.stringify(S.adjust)) };
   syncSliders(); showLookInfo();
   document.querySelectorAll(".look").forEach(d => d.classList.toggle("active", d.dataset.id === S.look));
-  api("/api/grade", esJSON({ name: S.current, look: S.look, adjust: S.adjust })).then(r => r.json()).then(r => markEdited(S.current, !!r.grade)).catch(() => {});
+  api("/api/grade", esJSON({ name: S.current, look: S.look, adjust: S.adjust })).then(r => r.json()).then(r => markEdited(S.current, !!r.grade, r.stale)).catch(() => {});
   renderBig(); grButtons();
 }
 function grUndo() {
@@ -1963,12 +1981,14 @@ function saveGradeNow() {
     if (S.lastSaved) { const h = grHist(g.name); h.undo.push(S.lastSaved); if (h.undo.length > 100) h.undo.shift(); h.redo = []; }
     S.lastSaved = { look: g.look, adjust: g.adjust }; grButtons();
   }
-  api("/api/grade", esJSON(g)).then(r => r.json()).then(r => markEdited(g.name, !!r.grade))
+  api("/api/grade", esJSON(g)).then(r => r.json()).then(r => markEdited(g.name, !!r.grade, r.stale))
     .catch(e => status("Couldn't remember this grade: " + e.message, true));
 }
-function markEdited(name, on) {
+function markEdited(name, on, stale) {
   on ? S.edited.add(name) : S.edited.delete(name);
-  if (S.exported && S.exported.has(name)) S.stale.add(name);   // changed after its export: the JPG is out of date
+  // The server compares the grade and crop with what the JPG was made with: set them back and it's up to date again
+  if (S.exported && S.exported.has(name)) { if (stale === false) S.stale.delete(name); else S.stale.add(name); }
+  grBackShow();
   const t = document.querySelector(`.thumb[data-name="${CSS.escape(name)}"]`);
   if (t) thumbStatus(t);
   if ($("filmFilter").value) filmFilter();
@@ -2051,7 +2071,7 @@ async function exportNames(names, own = false) {
       if (j.error) return status("Export failed: " + j.error, true);
       if (j.done < j.total) { status(`Exporting ${j.done + 1}/${j.total}: ${j.current}`); return setTimeout(poll, 800); }
       status(`Done. Saved ${j.total} JPG(s), e.g. ${j.outputs[0]}`);
-      names.forEach(n => { S.exported.add(n); S.stale.delete(n); }); document.querySelectorAll(".thumb").forEach(thumbStatus);   // now graded
+      names.forEach(n => { S.exported.add(n); S.stale.delete(n); }); document.querySelectorAll(".thumb").forEach(thumbStatus); grBackShow();   // now graded
       exportsSeen();
     };
     poll();
@@ -3669,7 +3689,8 @@ async function saveEdit(g, name = S.current) {
       body: JSON.stringify({ name, geometry: g }) })).json();
     if (name !== S.current) return r;
     S.edit = { geometry: r.geometry, full_size: r.full_size }; S.editKey = Date.now();
-    if (S.exported && S.exported.has(name)) S.stale.add(name);
+    if (S.exported && S.exported.has(name)) { if (r.stale === false) S.stale.delete(name); else S.stale.add(name); }
+    grBackShow();
     PT.m = null;                                  // a painting is shown again through the new crop
     await refitMasks(name, oldGeom);
     showCropInfo(); GZ.fit = true; GZ.tile = null; renderBig(); buildLookStrip();
@@ -5729,7 +5750,7 @@ function esSideBySide(a, b) {
 
 // Grade comfort: buttons and keys for undo / redo / copy / paste, the photo-list filter,
 // "Next not graded", and the before/after split.
-$("grUndo").onclick = grUndo; $("grRedo").onclick = grRedo; $("grCopy").onclick = grCopy; $("grPaste").onclick = grPaste;
+$("grBack").onclick = grBack; $("grUndo").onclick = grUndo; $("grRedo").onclick = grRedo; $("grCopy").onclick = grCopy; $("grPaste").onclick = grPaste;
 document.addEventListener("keydown", (e) => {
   if ($("gradeView").hidden || typing(e) || (typeof CR !== "undefined" && CR.on) || !(e.metaKey || e.ctrlKey)) return;
   const k = e.key.toLowerCase();

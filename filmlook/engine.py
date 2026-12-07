@@ -322,7 +322,7 @@ def copy_metadata(src, dst):
     return True
 
 
-def export(src, recipe, out_dir=None, quality=95, look_name=None, progress=None, geom=None):
+def export(src, recipe, out_dir=None, quality=95, look_name=None, progress=None, geom=None, grade=None):
     """Render the full-resolution photo (RAW or JPG) with its crop/straighten edit in strips and
     write a JPEG (plus a recipe sidecar recording the look and the edit)."""
     src = Path(src)
@@ -332,7 +332,9 @@ def export(src, recipe, out_dir=None, quality=95, look_name=None, progress=None,
     dst.parent.mkdir(parents=True, exist_ok=True)
     Image.fromarray(out).save(dst, "JPEG", quality=quality, subsampling=0, icc_profile=_SRGB_ICC)
     copy_metadata(src, dst)
-    side = {**recipe, "geometry": geometry.normalise(geom)} if geom is not None else recipe
+    side = {**recipe, "geometry": geometry.normalise(geom)} if geom is not None else dict(recipe)
+    if grade:                                   # the Grade settings themselves: "Back to exported version"
+        side["grade"] = {"look": grade.get("look") or "neutral", "adjust": grade.get("adjust") or {}}
     dst.with_suffix(".recipe.json").write_text(json.dumps(side, indent=2) + "\n")
     return dst
 

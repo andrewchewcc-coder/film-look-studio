@@ -197,6 +197,19 @@ def test_click_through_every_tab(app):
             await exportsSeen();
             const now = await libSrc(); setTab("grade");
             if (!(now < was * 0.97)) throw new Error(`re-export: the Library still shows the old picture (${was} → ${now})`);
+            // Export, change the grade (out of date), then Back to exported version: up to date again, here and in the Library
+            await select(S.photos[0]); await new Promise(r => setTimeout(r, 1500));
+            S.adjust.contrast = 0.2; S.adjust.whites = 0.1; saveGradeSoon(); saveGradeNow(); await new Promise(r => setTimeout(r, 800));
+            await exportNames([S.current]);
+            for (let k = 0; k < 120 && S.stale.has(S.current); k++) await new Promise(r => setTimeout(r, 500));
+            await exportsSeen();
+            S.adjust.contrast = 0; S.adjust.whites = 0; saveGradeSoon(); saveGradeNow(); await new Promise(r => setTimeout(r, 1500));
+            if (!S.stale.has(S.current) || $("grBack").hidden) throw new Error("changed grade not shown as out of date / no Back button");
+            await grBack(); await new Promise(r => setTimeout(r, 1500));
+            if (S.adjust.contrast !== 0.2 || S.adjust.whites !== 0.1) throw new Error("Back to exported version: " + JSON.stringify(S.adjust));
+            if (S.stale.has(S.current) || !$("grBack").hidden) throw new Error("still out of date after Back to exported version");
+            const back = (await (await api("/api/library/search?" + q({ q: "", cats: "", limit: 200, graded: "stale" }))).json()).results;
+            if (back.some(r => r.id === pid)) throw new Error("Library still says edited since export");
             const rec = await (await api("/api/library/recent?days=7")).json();         // Recent work shelf + view
             if (!rec.total) throw new Error("recent work is empty after an export");
             await lbShelfLoad(); await lbRecentOpen(rec.results[0].id); lbCloseViewer();

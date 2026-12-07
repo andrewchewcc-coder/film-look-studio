@@ -1,6 +1,6 @@
 # Pyro Lab (formerly Film Look Studio)
 
-Version in `filmlook/__init__.py` (`__version__`, now 0.1.2; shown in ⚙ Settings and About). Bump it for each
+Version in `filmlook/__init__.py` (`__version__`, now 0.1.3; shown in ⚙ Settings and About). Bump it for each
 release to friends. The Python package stays `filmlook`; the bundle id stays com.andrewchew.filmlookstudio (keeps
 WKWebView prefs and macOS permissions). Keychain service names are still "Film Look Studio – …" (internal).
 
@@ -250,6 +250,11 @@ error. Extend it when adding a tab, panel or button that calls the server.
   `put_grade` / `put` only move `updated_at` when the grade / crop really changes. Shown as the amber G↻ badge + Graded filter "Edited since export" in the
   Library, "re-export" chip + filter in Grade (`/api/state` `stale`, `edits.stale_names`), counted as to-do by Grade picks, and warned about in Essays → Output →
   JPG folder (`essay_out.plan` item `stale`, button opens them in Grade).
+  Content beats time: `server._settle` (after /api/grade, /api/grade/copy, /api/edit; answer `stale`) compares the current grade + crop with the newest
+  full-size export's `.recipe.json` (`exported.matches`); equal → `edits.settle_to_export` dates grade / crop 1 s before the JPG (not stale); a reset to
+  plain on an exported photo keeps a plain grades row (`keep_plain_grade`) so it still counts as changed. Exports now save `grade` {look, adjust} in the
+  sidecar; Grade's ↩ Back to exported version (`#grBack`, `grBack`, shown only while out of date, one undo step) uses `/api/export_grade` →
+  `exported.grade_of` (older sidecars: sliders worked out backwards, `_invert`, used only if they rebuild the recipe exactly; 154 of his 250 did).
 - Per-photo picture URLs (`/api/library/thumb`, `/api/browse/thumb|graded`, `/api/cull/view`, `/api/essays/thumb`) send `Cache-Control: no-cache` (`_RECHECK`):
   their content changes under the same address after a re-export or re-crop. Don't give them a long max-age again (the window kept old exports for a day).
   no-cache isn't enough: an open page reuses a picture it already showed under the same address. Library graded pictures carry `&e=${r.gv}` (newest

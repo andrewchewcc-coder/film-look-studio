@@ -403,10 +403,55 @@ class GradeIn(BaseModel):
     adjust: dict = {}
 
 
+def _export_side(p):
+    """(newest full-size exported JPG of this photo file, its recipe sidecar) or (None, None)."""
+    from . import exported
+    from .library import essay
+    try:
+        con, drive_id, rel = edits._where(p)
+    except (OSError, ValueError):
+        return None, None
+    row = con.execute("SELECT photo_id FROM files WHERE drive_id=? AND rel_path=?", (drive_id, rel)).fetchone()
+    jpg = essay.full_export(con, row[0]) if row and row[0] else None
+    return (jpg, exported.sidecar(jpg)) if jpg else (None, None)
+
+
+def _settle(p):
+    """After a grade or crop change: if they now make the exported JPG exactly again, it's up to date.
+    Returns whether the JPG is out of date (None = never exported)."""
+    from . import exported
+    jpg, side = _export_side(p)
+    if jpg is None:
+        return None
+    if exported.matches(side, _saved_recipe(p), edits.get(p)):
+        edits.settle_to_export(p, jpg.stat().st_mtime)
+        return False
+    if not edits.stale_names([p]):
+        edits.keep_plain_grade(p)          # set back to plain (no record any more): still not what the JPG shows
+    return True
+
+
 @app.post("/api/grade")
 def put_grade(body: GradeIn):
     """Remember this photo's look and sliders (the Grade tab saves as you work)."""
-    return {"grade": edits.put_grade(_photo(body.name), body.look, body.adjust)}
+    p = _photo(body.name)
+    g = edits.put_grade(p, body.look, body.adjust)
+    return {"grade": g, "stale": _settle(p)}
+
+
+@app.get("/api/export_grade")
+def export_grade(name: str):
+    """The look, sliders and crop this photo's exported JPG was made with ("Back to exported version")."""
+    from . import exported
+    p = _photo(name)
+    jpg, side = _export_side(p)
+    if jpg is None:
+        raise HTTPException(404, "This photo hasn't been exported yet.")
+    g = exported.grade_of(side)
+    if g is None:
+        raise HTTPException(409, "This JPG was made with a look that has changed since, so its exact settings "
+                                 "can't be worked out. Its look and crop are kept in the .recipe.json beside it.")
+    return {**g, "geometry": geometry.normalise(side.get("geometry")), "file": jpg.name}
 
 
 class GradeCopyIn(BaseModel):
@@ -420,6 +465,7 @@ def copy_grade(body: GradeCopyIn):
     """Give the ticked photos this grade (their own crops are kept)."""
     for n in body.names:
         edits.put_grade(_photo(n), body.look, body.adjust)
+        _settle(_photo(n))
     return {"copied": len(body.names), "edited": get_state()["edited"]}
 
 
@@ -444,7 +490,7 @@ def put_edit(body: EditIn):
     g = edits.put(p, body.geometry)
     _lib().refresh_later(p)            # library thumbnail + search data follow the crop
     w, h = raw.full_size(p)
-    return {"geometry": g, "full_size": [w, h], "output_size": geometry.output_size(w, h, g)}
+    return {"geometry": g, "full_size": [w, h], "output_size": geometry.output_size(w, h, g), "stale": _settle(p)}
 
 
 class ExportIn(BaseModel):
@@ -462,6 +508,8 @@ def export(body: ExportIn):
     recipe = _recipe(body.look, body.adjust)
     files = [_photo(n) for n in body.names]
     recipes_for = {p: (_saved_recipe(p, body.look, body.adjust) if body.own else recipe) for p in files}
+    grade_for = {p: ((edits.get_grade(p) or {"look": body.look, "adjust": body.adjust}) if body.own
+                     else {"look": body.look, "adjust": body.adjust}) for p in files}
     job_id = uuid.uuid4().hex[:8]
     jobs[job_id] = {"total": len(files), "done": 0, "current": "", "outputs": [], "error": None,
                     "kind": "export", "label": f"Exporting {len(files)} photo(s)", "finished": False, "cancel": False}
@@ -471,7 +519,8 @@ def export(body: ExportIn):
         try:
             for p in files:
                 job["current"] = p.name
-                job["outputs"].append(str(engine.export(p, recipes_for[p], quality=body.quality, geom=edits.get(p))))
+                job["outputs"].append(str(engine.export(p, recipes_for[p], quality=body.quality, geom=edits.get(p),
+                                                          grade=grade_for[p])))
                 job["done"] += 1
         except Exception as e:  # report to the UI instead of dying silently
             job["error"] = str(e)

@@ -151,6 +151,31 @@ def exported_names(paths):
     return out
 
 
+def settle_to_export(path, export_mtime):
+    """Your grade and crop make the exported JPG exactly again: date them just before it, so the JPG
+    counts as up to date (the "edited since export" check compares times)."""
+    try:
+        con, drive_id, rel = _where(path)
+    except (OSError, ValueError):
+        return
+    if drive_id is None:
+        return
+    for table in ("grades", "edits"):
+        con.execute(f"""UPDATE {table} SET updated_at = datetime(?, 'unixepoch')
+                        WHERE drive_id=? AND rel_path=? AND CAST(strftime('%s', updated_at) AS REAL) > ?""",
+                    (int(export_mtime) - 1, drive_id, rel, export_mtime - 1))
+    con.commit()
+
+
+def keep_plain_grade(path):
+    """Remember a plain grade (normally not stored) for a photo whose JPG was made differently, dated now, so
+    the JPG counts as out of date."""
+    con, drive_id, rel = _where(path, create=True)
+    con.execute("""INSERT INTO grades (drive_id, rel_path, look, adjust, updated_at) VALUES (?, ?, 'neutral', '{}', datetime('now'))
+                   ON CONFLICT(drive_id, rel_path) DO UPDATE SET updated_at=datetime('now')""", (drive_id, rel))
+    con.commit()
+
+
 def get_grade(path):
     """{"look", "adjust"} saved for this photo file, or None."""
     try:
