@@ -3299,7 +3299,9 @@ async function lbNoteDeleted() {
   const where = folder ? "" : " (across all shoots)";
   $("lbNote").innerHTML = `${gone} photo${gone === 1 ? " was" : "s were"} deleted from the drive${where}.<button id="lbForget">Remove ${gone === 1 ? "it" : "them"} from the library</button>`;
   $("lbForget").onclick = async () => {
-    const r = await (await api(`/api/browse/forget_deleted/${folder || 0}`, { method: "POST" })).json();
+    let r;
+    try { r = await (await api(`/api/browse/forget_deleted/${folder || 0}`, { method: "POST" })).json(); }
+    catch (e) { noteAlert("Couldn't remove them from the library: " + e.message); return; }
     $("lbNote").textContent = `Removed ${r.removed} from the library.`;
     await loadLib(); runSearch();
   };

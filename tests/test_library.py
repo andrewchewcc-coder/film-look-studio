@@ -384,11 +384,14 @@ def test_browse_reveal_and_forget_deleted(tmp_path, monkeypatch):
     assert (offline, exports) == ([], 1)
     assert not any(p["deleted"] for p in items.values())
 
+    from filmlook.library import tags
+    tags.add(con, [items["A.dng"]["id"], items["B.dng"]["id"]], ["Sultan Mosque"])   # a tagged photo can be forgotten too
     (photos / "B.dng").unlink()                     # deleted by you in Finder
     scan.scan(con)
     assert [p["name"] for p in browse.photos(con, folder["id"]) if p["deleted"]] == ["B.dng"]
     assert browse.forget_deleted(con, folder["id"]) == 1
     assert [p["name"] for p in browse.photos(con, folder["id"])] == ["A.dng"]
+    assert tags.for_photos(con, [items["A.dng"]["id"]])        # the other photo keeps its tag
     assert (photos / "A.dng").exists() and (photos / "A-IG.jpg").exists()
 
 

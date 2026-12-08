@@ -36,7 +36,7 @@ class Stopped(Exception):
 
 def forget_photo(con, pid, keep_decision=False):
     """Delete a photo record and everything hanging off it (never the photo's files)."""
-    for table in ("embeddings", "quality", "scene", "essay_features", "photo_colours") + (() if keep_decision else ("picks", "marks")):
+    for table in ("embeddings", "quality", "scene", "essay_features", "photo_colours", "photo_tags") + (() if keep_decision else ("picks", "marks")):
         con.execute(f"DELETE FROM {table} WHERE photo_id=?", (pid,))
     con.execute("UPDATE files SET photo_id=NULL WHERE photo_id=?", (pid,))
     con.execute("DELETE FROM essay_items WHERE photo_id=?", (pid,))
@@ -364,7 +364,7 @@ def repair_shoot(con, drive_id, shoot_rel):
 def merge_into_owner(con, pid):
     """A photo record is about to go because its file now belongs to another photo (e.g. an
     export that is now linked to its RAW): carry your decisions over — marks and stars (unless
-    the other photo has its own), Second look keep/dismiss, and places in essays."""
+    the other photo has its own), Second look keep/dismiss, tags, and places in essays."""
     row = con.execute("""SELECT f.photo_id FROM photos p JOIN files f ON f.id = p.primary_file_id
                          WHERE p.id=?""", (pid,)).fetchone()
     new = row[0] if row else None
@@ -376,9 +376,16 @@ def merge_into_owner(con, pid):
         con.execute("""UPDATE marks SET flag=COALESCE(flag, ?), rating=COALESCE(rating, ?),
                        updated_at=datetime('now') WHERE photo_id=?""", (m["flag"], m["rating"], new))
     con.execute("UPDATE OR IGNORE picks SET photo_id=? WHERE photo_id=?", (new, pid))
+    carry_tags(con, pid, new)
     for it in con.execute("SELECT essay_id, pos, locked, title FROM essay_items WHERE photo_id=?", (pid,)).fetchall():
         con.execute("""INSERT OR IGNORE INTO essay_items (essay_id, photo_id, pos, locked, title)
                        VALUES (?,?,?,?,?)""", (it["essay_id"], new, it["pos"], it["locked"], it["title"]))
+
+
+def carry_tags(con, old, new):
+    """Your tags on a photo record that is going go to the photo that takes its place."""
+    con.execute("""INSERT OR IGNORE INTO photo_tags (photo_id, tag, added_at)
+                   SELECT ?, tag, added_at FROM photo_tags WHERE photo_id=?""", (new, old))
 
 
 def link_duplicates(con, mounts):
@@ -408,6 +415,7 @@ def link_duplicates(con, mounts):
                             (keeper["photo_id"], old, r["id"]))
                 con.execute("UPDATE files SET photo_id=? WHERE photo_id=?", (keeper["photo_id"], old))
                 con.execute("UPDATE OR IGNORE picks SET photo_id=? WHERE photo_id=?", (keeper["photo_id"], old))
+                carry_tags(con, old, keeper["photo_id"])
                 forget_photo(con, old)
                 merged += 1
     con.commit()

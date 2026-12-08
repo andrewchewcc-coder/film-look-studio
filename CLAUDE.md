@@ -1,6 +1,6 @@
 # Pyro Lab (formerly Film Look Studio)
 
-Version in `filmlook/__init__.py` (`__version__`, now 0.1.4; shown in ⚙ Settings and About). Bump it for each
+Version in `filmlook/__init__.py` (`__version__`, now 0.1.5; shown in ⚙ Settings and About). Bump it for each
 release to friends. The Python package stays `filmlook`; the bundle id stays com.andrewchew.filmlookstudio (keeps
 WKWebView prefs and macOS permissions). Keychain service names are still "Film Look Studio – …" (internal).
 
@@ -179,6 +179,9 @@ full-resolution JPGs. Owner: Andrew (street photographer, Leica Q3 43, macOS).
 .venv/bin/python -m pytest -q
 FLS_E2E=1 .venv/bin/python -m pytest tests/test_e2e.py -q   # before every upload: clicks through every tab
 ```
+
+`tests/conftest.py` points FILMLOOK_LIBRARY at a temp folder for every test (before Dec 2026 the TestClient tests used his real library).
+`scan.forget_photo` must clear every table that references photos (photo_tags was missing → "Remove from the library" failed with FOREIGN KEY on tagged photos); merges carry tags over (`carry_tags`).
 
 `tests/test_e2e.py` runs the app on a throwaway library (FILMLOOK_LIBRARY in a temp folder, generated JPGs) in
 Playwright's headless Chromium (`.playwright-browsers/`, not in git; `PLAYWRIGHT_BROWSERS_PATH=.playwright-browsers
