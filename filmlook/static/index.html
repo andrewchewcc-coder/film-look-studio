@@ -3195,10 +3195,19 @@ function lbAfterScan() {                     // a scan finished: the shoots it w
   lbCheckNew();
 }
 setInterval(() => { if (!document.hidden && !L.polling) lbCheckNew(); }, 60000);
-setInterval(() => { fetch("/api/ping").catch(() => {}); }, 60000);     // keeps the app running while a page is open
 // In the Mac app's own window: quit with ⌘Q or the window's close button, like any Mac app.
 const NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.fls);
 if (NATIVE) { document.documentElement.classList.add("native"); $("quitBtn").hidden = true; }
+// Keeps the app running while a page is open. If the engine is gone (it stopped while the Mac slept), the Mac
+// app starts it again and reloads this page, instead of every button saying "Load failed".
+let pingFails = 0;
+async function pingEngine() {
+  try { const r = await fetch("/api/ping", { cache: "no-store" }); if (r.ok) { pingFails = 0; return; } } catch (e) {}
+  if (++pingFails >= 2 && NATIVE) { pingFails = 0; window.webkit.messageHandlers.fls.postMessage("restart"); }
+}
+setInterval(pingEngine, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { pingEngine(); setTimeout(pingEngine, 1500); } });
+window.addEventListener("focus", () => { pingEngine(); setTimeout(pingEngine, 1500); });
 
 // Drag photos out of the app (Mac app only): press on a photo in the Library or Grade list and drag onto the
 // Desktop, a Finder folder, a mail or a chat. You get JPG copies (your exported JPG, else the graded photo,

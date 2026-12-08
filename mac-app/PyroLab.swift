@@ -90,6 +90,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         window.contentView = box
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(didWake(_:)),
+                                                          name: NSWorkspace.didWakeNotification, object: nil)
         startServer()
     }
 
@@ -114,6 +116,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
                 if ok { self.web.load(URLRequest(url: appURL)) } else { self.startFailed() }
             }
         }
+    }
+
+    // The engine stops by itself when no window pings it (e.g. it missed pings while the Mac slept).
+    // On wake / when the page says it's gone: start it again (launch.sh start does nothing if it runs) and reload.
+    var restarting = false
+    func restartServer() {
+        if restarting { return }
+        restarting = true
+        note.isHidden = false; note.stringValue = "Starting \(appName) again…"; web.isHidden = true
+        startServer()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { self.restarting = false }
+    }
+    @objc func didWake(_ n: Notification) {
+        var req = URLRequest(url: appURL.appendingPathComponent("api/ping")); req.timeoutInterval = 3
+        URLSession.shared.dataTask(with: req) { _, resp, _ in
+            let ok = (resp as? HTTPURLResponse)?.statusCode == 200
+            if !ok { DispatchQueue.main.async { self.restartServer() } }
+        }.resume()
     }
 
     func startFailed() {
@@ -165,6 +185,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
 
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
         if (m.body as? String) == "quit" { NSApp.terminate(nil); return }
+        if (m.body as? String) == "restart" { restartServer(); return }       // the page lost the engine
         if let d = m.body as? [String: Any], let files = d["drag"] as? [[String: String]], !files.isEmpty,
            let ev = lastMouse, ev.window === window {                                        // the page says: a photo is being dragged out
             let at = web.convert(ev.locationInWindow, from: nil)

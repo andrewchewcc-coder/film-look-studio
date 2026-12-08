@@ -1,6 +1,6 @@
 # Pyro Lab (formerly Film Look Studio)
 
-Version in `filmlook/__init__.py` (`__version__`, now 0.1.3; shown in ⚙ Settings and About). Bump it for each
+Version in `filmlook/__init__.py` (`__version__`, now 0.1.4; shown in ⚙ Settings and About). Bump it for each
 release to friends. The Python package stays `filmlook`; the bundle id stays com.andrewchew.filmlookstudio (keeps
 WKWebView prefs and macOS permissions). Keychain service names are still "Film Look Studio – …" (internal).
 
@@ -31,7 +31,7 @@ full-resolution JPGs. Owner: Andrew (street photographer, Leica Q3 43, macOS).
   `/api/quit`; if a job runs it finishes in the background. The page hides its Quit button there (`NATIVE`, via the
   `fls` message handler). JS alert/confirm/prompt, file choosers, downloads (→ ~/Downloads) and other sites / new
   windows (→ default browser) are handled by the Swift delegate. `--auto-stop` stops after 10 min with no page open
-  (pages hit `/api/ping` every minute), never while a job runs. Rebuilding changes the ad-hoc signature, so macOS
+  (pages hit `/api/ping` every minute), never while a job runs. Sleep-aware: a watcher step longer than 90 s (Mac asleep) restarts the 10-minute count (Dec 2026: it stopped under an open window after a sleep → "Load failed" on card insert). If pings fail twice, or on wake (`didWake`), the page posts `restart` / the app checks /api/ping and runs launch.sh start + reloads (`restartServer`). Rebuilding changes the ad-hoc signature, so macOS
   asks for Documents / Removable Volumes again: change launch.sh or the page instead when possible.
 - Colours: every colour in index.html comes from the :root tokens (dark) and their `prefers-color-scheme: light`
   twins, so the page follows the Mac's Appearance; canvases read them with `cssVar()`. Overlays on photos stay dark.

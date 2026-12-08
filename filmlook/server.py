@@ -2491,10 +2491,15 @@ def quit_app(force: bool = False):
 
 def _auto_stop_watch():
     import time as _t
+    before = _t.time()
     while True:
         _t.sleep(30)
-        if _t.time() - _last_seen[0] > AUTO_STOP_MINUTES * 60 and not _busy():
-            print(f"Pyro Lab: no app page open for {AUTO_STOP_MINUTES} minutes — stopping.")
+        now = _t.time()
+        if now - before > 90:                 # the Mac was asleep: the open window couldn't ping meanwhile —
+            _last_seen[0] = now               # start counting again instead of stopping under it
+        before = now
+        if now - _last_seen[0] > AUTO_STOP_MINUTES * 60 and not _busy():
+            print(f"Pyro Lab: no app page open for {AUTO_STOP_MINUTES} minutes — stopping.", flush=True)
             _stop_soon()
             return
 
