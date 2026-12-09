@@ -2,7 +2,7 @@
 from pathlib import Path
 
 APP_NAME = "Pyro Lab"
-__version__ = "0.1.5"
+__version__ = "0.1.6"
 OLD_NAME = "Film Look Studio"
 
 

@@ -225,6 +225,18 @@ def test_click_through_every_tab(app):
         page.evaluate(f"""async () => {{ await esLoad({app['essay']}); await new Promise(r => setTimeout(r, 2500));
             for (const p of ["check", "ai", "pairs", "bench", "fill", "export", "book", "contact", "publish", "brief"]) {{
                 await esPanel(p); await new Promise(r => setTimeout(r, 1500)); }} }}""")
+        # Pairs → Side by side: the two land on facing pages and show in Spreads view, outlined in green.
+        # The test essay may have no suggested pairs: then the button's own steps run for photos 1 and 4.
+        sbs = page.evaluate("""async () => { await esPanel("pairs"); await new Promise(r => setTimeout(r, 2000));
+            let a = ES.photos[0].id, b = ES.photos[3].id;
+            const btn = document.querySelector("#esPanelBody .esPair .sbs");
+            if (btn) { const n = btn.closest(".esPair").querySelector(".pnum"); a = +n.dataset.a; b = +n.dataset.b; btn.click(); }
+            else if (esSideBySide(a, b)) esFlash([a, b], "spreads");
+            await new Promise(r => setTimeout(r, 300));
+            const pa = ES.photos.findIndex(p => p.id === a) + 1, pb = ES.photos.findIndex(p => p.id === b) + 1;
+            const facing = Math.abs(pa - pb) === 1 && Math.min(pa, pb) % 2 === 0;
+            return [ES.view, document.querySelectorAll("#esBoard .esPage.flash").length, facing].join(" "); }""")
+        assert sbs == "spreads 2 true", sbs
         # Essays from a tag: the tag list, its actions, add all to the open essay, then remove the tag
         page.evaluate("""async () => { await esTagsDraw(); $("esTags").querySelector('[data-t="Grade tag"]').click();
             await new Promise(r => setTimeout(r, 800)); $("esTagAdd").click(); await new Promise(r => setTimeout(r, 2500));

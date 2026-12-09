@@ -1,6 +1,6 @@
 # Pyro Lab (formerly Film Look Studio)
 
-Version in `filmlook/__init__.py` (`__version__`, now 0.1.5; shown in ⚙ Settings and About). Bump it for each
+Version in `filmlook/__init__.py` (`__version__`, now 0.1.6; shown in ⚙ Settings and About). Bump it for each
 release to friends. The Python package stays `filmlook`; the bundle id stays com.andrewchew.filmlookstudio (keeps
 WKWebView prefs and macOS permissions). Keychain service names are still "Film Look Studio – …" (internal).
 
@@ -237,6 +237,7 @@ error. Extend it when adding a tab, panel or button that calls the server.
   (`S.lastTick`) and this one. Export → Copy grade + export ticked (`#copyExport`) = `/api/grade/copy` onto the ticked others, then `exportNames(ticked, own=true)`.
 - Keys are the same across tabs: P / X / U / 1–5 mark in Library, Cull and Grade (Grade: `gradeMark` → `POST /api/mark_file`; 0 stays Fit there), ← → previous / next (Grade: `gradeStep`, follows the strip filter),
   V = black & white preview (Library viewer `lbBW`, Cull `cuBW`, Grade `gradeBW`), Z zoom, ? shortcuts. ⌘K = go anywhere (`goOpen`: tabs, commands, Library views, shoots from `#lbWhere`, essays, culls).
+- Essays → Arrange → Pairs: Side by side (`esSideBySide`, returns false when nothing could move; says so when they already face) switches to Spreads and outlines the two pages (`esFlash(ids, view)`; the outline lives in `ES.flash` and `esFlashMarks` re-applies it after every `esRender`, because `esTransitions` redraws when the spread notes arrive). Clicking a pair's photos outlines them in the current view.
 - Essays: right-hand panel `#esInsp` (title, count, look `#esInLook` → PATCH look, versions, arrange style, brief via `esBriefPanel` in `#esInBrief`); the bottom panel keeps Arrange + Output only.
 - Drawn masks follow crop changes: brush masks carry `geom` (the crop they were painted under; `recipes._mask_entry` keeps it) and `masks._brush_remapped` traces each pixel
   through `geometry.frame_to_source` / `source_to_frame`; `/api/brush/{id}.png?name=&g=` shows it on the current crop. Gradients are moved on crop save (`refitMasks` → `/api/masks/refit` → `masks.refit`).

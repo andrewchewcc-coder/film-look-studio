@@ -1,6 +1,6 @@
 [project]
 name = "filmlook"
-version = "0.1.5"
+version = "0.1.6"
 description = "Film looks for RAW photos: preview, tweak, export full-resolution JPG."
 requires-python = ">=3.10"
 dependencies = [

@@ -672,7 +672,8 @@
   .esPair, .esCand { flex: 0 0 auto; background: var(--card); border-radius: 5px; padding: 6px; }
   .esPair .imgs { display: flex; gap: 3px; cursor: pointer; }
   .esPair .acts, .esCand .acts { margin-bottom: 5px; }
-  .esCard.flash { border-color: #6fd28a; box-shadow: 0 0 0 3px #6fd28a55; }
+  .esCard.flash { border-color: #6fd28a; box-shadow: 0 0 0 3px #6fd28a; }
+  .esPage.flash { outline: 4px solid #6fd28a; outline-offset: -4px; }
   .esPair img, .esCand img { height: 96px; display: block; }
   .bkSpreads { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; }
   .bkSpread { display: flex; flex-wrap: wrap; width: max-content; max-width: 100%; }
@@ -4941,6 +4942,7 @@ function esRender() {
     wrap.querySelectorAll(".esPage").forEach(esFitPage);
     new ResizeObserver(() => wrap.querySelectorAll(".esPage").forEach(esFitPage)).observe(wrap);
   }
+  esFlashMarks();
 }
 // Each photo sits whole inside its page with a margin, sized in pixels from its real shape (no cropping,
 // and the same in every browser engine).
@@ -5270,7 +5272,7 @@ async function esPanel(which) {
           <div class="imgs" title="Click to show where these two are in your essay">${thumb(pr.a)}${thumb(pr.b)}</div><div class="why"><span class="pnum" data-a="${pr.a}" data-b="${pr.b}">#${num(pr.a)} + #${num(pr.b)}</span> · ${esc(pr.reason)}</div>`;
         d.querySelector(".ok").onclick = async () => { await api("/api/pairs/mark", esJSON({ a: pr.a, b: pr.b, verdict: pr.mark === "good" ? null : "good", rhyme: pr.rhyme })); pr.mark = pr.mark === "good" ? null : "good"; d.classList.toggle("good", pr.mark === "good"); };
         d.querySelector(".no").onclick = async () => { await api("/api/pairs/mark", esJSON({ a: pr.a, b: pr.b, verdict: "bad", rhyme: pr.rhyme })); d.remove(); };
-        d.querySelector(".sbs").onclick = () => { esSideBySide(pr.a, pr.b); esFlash([pr.a, pr.b]); };
+        d.querySelector(".sbs").onclick = () => { if (esSideBySide(pr.a, pr.b)) esFlash([pr.a, pr.b], "spreads"); };
         d.querySelector(".imgs").onclick = () => esFlash([pr.a, pr.b]);
         P.appendChild(d);
       }
@@ -5372,13 +5374,22 @@ async function esJobView(P) {
   if (!j.finished) setTimeout(() => esJobView(P), 1500);
 }
 
-function esFlash(ids) {             // show where photos are: scroll to them and outline them in green
-  if (ES.view === "spreads") ES.view = "strip";
-  esRender();
-  const cards = ids.map(id => $("esBoard").querySelector(`.esCard[data-i="${ES.photos.findIndex(p => p.id === id)}"]`)).filter(Boolean);
+// Show where photos are: scroll to them and outline them in green for 4 s (any view). The outline is kept in
+// ES.flash so a redraw meanwhile (e.g. when the spread notes arrive) doesn't wipe it.
+function esFlashMarks() {
+  const f = ES.flash; if (!f || Date.now() > f.until) return [];
+  const sel = ES.view === "spreads" ? ".esPage" : ".esCard";
+  const cards = f.ids.map(id => $("esBoard").querySelector(`${sel}[data-i="${ES.photos.findIndex(p => p.id === id)}"]`)).filter(Boolean);
   cards.forEach(c => c.classList.add("flash"));
-  if (cards[0]) cards[0].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
-  setTimeout(() => cards.forEach(c => c.classList.remove("flash")), 2500);
+  return cards;
+}
+function esFlash(ids, view = null) {
+  if (view) ES.view = view;
+  ES.flash = { ids, until: Date.now() + 4000 };
+  esRender();
+  const cards = esFlashMarks();
+  if (cards[0]) cards[0].scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+  setTimeout(() => { if (ES.flash && Date.now() >= ES.flash.until) { ES.flash = null; document.querySelectorAll("#esBoard .flash").forEach(c => c.classList.remove("flash")); } }, 4050);
 }
 // Bench: the photos from your selection that weren't chosen, with why. Add one, or swap it in.
 async function esPutIn(pid, at = null, replacing = null) {
@@ -5726,7 +5737,11 @@ function esBriefPanel(P) {
 function esSideBySide(a, b) {
   const ia = ES.photos.findIndex(p => p.id === a), ib = ES.photos.findIndex(p => p.id === b);
   if (ia < 0 || ib < 0) return;
-  if (ES.photos[ib].locked && ES.photos[ia].locked) return $("esNote").textContent = "Both photos are locked.";
+  if (ES.photos[ib].locked && ES.photos[ia].locked) { $("esNote").textContent = "Both photos are locked."; return false; }
+  const pa = ia + 1, pb = ib + 1;
+  if (Math.abs(pa - pb) === 1 && Math.min(pa, pb) % 2 === 0) {
+    $("esNote").textContent = `#${pa} and #${pb} already face each other on a spread — nothing to move.`; return true;
+  }
   esPushUndo();
   // Facing pages: page 1 is alone on the right, so pages n and n+1 face each other when n is even.
   // Try every place for the movable photo and keep the nearest one where the two face each other.
@@ -5754,8 +5769,10 @@ function esSideBySide(a, b) {
     }
   }
   ES.photos = best ? best.order : start;
-  if (!best) { ES.undo.pop(); return $("esNote").textContent = "Couldn't put them on facing pages without moving a locked photo."; }
-  esRender(); esSave(); $("esNote").textContent = `#${ES.photos.findIndex(p => p.id === a) + 1} and #${ES.photos.findIndex(p => p.id === b) + 1} face each other on a spread.`;
+  if (!best) { ES.undo.pop(); $("esNote").textContent = "Couldn't put them on facing pages without moving a locked photo."; return false; }
+  esRender(); esSave();
+  $("esNote").textContent = `Moved: #${ES.photos.findIndex(p => p.id === a) + 1} and #${ES.photos.findIndex(p => p.id === b) + 1} now face each other on a spread (outlined in green). ⌘Z puts them back.`;
+  return true;
 }
 
 
