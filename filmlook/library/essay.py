@@ -488,9 +488,14 @@ def is_mono(thumb_name):
     return _mono_cache[thumb_name]
 
 
+# "Let the app decide" the number of photos: keep adding the best next photo (strength in this pool, theme fit,
+# not too like one already in) while it is above the pool's average; at least AUTO_MIN, at most AUTO_MAX.
+AUTO_MIN, AUTO_MAX, AUTO_BAR = 8, 20, 0.0
+
+
 def _brief(brief):
     b = dict(brief or {})
-    return {"count": max(1, int(b.get("count") or 20)), "theme": (b.get("theme") or "").strip(),
+    return {"count": max(1, int(b.get("count") or 20)), "auto": bool(b.get("auto")), "theme": (b.get("theme") or "").strip(),
             "colour": b.get("colour") if b.get("colour") in ("mix", "colour", "bw") else "mix",
             "per_shoot": int(b["per_shoot"]) if b.get("per_shoot") else None}
 
@@ -555,7 +560,9 @@ def choose(con, pool_ids, brief, keep=()):
             pen += 0.3                                  # keep a mix of close-up, medium, full-length and wide
         return pen, top, like
 
-    while len(chosen) < b["count"]:
+    limit = max(len(chosen), AUTO_MAX) if b["auto"] else b["count"]     # locked photos count towards it
+    gains = []                                          # value of each photo the loop adds, in order
+    while len(chosen) < limit:
         best, best_val = None, None
         for i, x in info.items():
             if i in chosen:
@@ -573,11 +580,29 @@ def choose(con, pool_ids, brief, keep=()):
             else:
                 why_not.pop(i, None)
             if best_val is None or val > best_val:
-                best, best_val = i, val
+                # worth adding (for "let the app decide"): its strength + theme fit; a mild likeness to
+                # photos already in is normal within one shoot, only a strong one counts against it
+                best, best_val, best_gain = i, val, _score(x, b["theme"]) - max(0.0, pen - 0.5)
         if best is None:
             break
         chosen.append(best)
+        gains.append(best_gain)
         per[info[best]["folder"]] = per.get(info[best]["folder"], 0) + 1
+
+    auto_note = None
+    if b["auto"]:
+        base = len(chosen) - len(gains)                 # locked photos always stay
+        n = next((k for k, g in enumerate(gains) if base + k >= AUTO_MIN and g < AUTO_BAR), len(gains))
+        dropped = chosen[base + n:]
+        chosen = chosen[:base + n]
+        why = (f"fit “{b['theme']}” and stand out" if b["theme"] else "stand out")
+        if dropped:
+            end = "after that the next ones were weaker or too like ones already in."
+        elif len(chosen) >= AUTO_MAX:
+            end = f"{AUTO_MAX} is the most it picks by itself — type a number for more."
+        else:
+            end = "that's every photo that fits the brief."
+        auto_note = f"The app chose {len(chosen)}: the photos that {why}; {end}"
 
     # reasons
     top_in_shoot = {}
@@ -613,12 +638,12 @@ def choose(con, pool_ids, brief, keep=()):
                   "dup": "almost the same picture as one already in", "similar": "very like one already in",
                   "weaker": "a little weaker than the ones chosen"}[kind]
         bench.append({"id": i, "reason": reason, "like": like, "like_no": number.get(like)})
-    note = None
-    if len(chosen) < b["count"]:
+    note = auto_note
+    if not b["auto"] and len(chosen) < b["count"]:
         note = (f"Only {len(chosen)} photos fit the brief" +
                 (" (black & white only)" if want_mono else " (colour only)" if want_mono is False else "") +
                 (f" with at most {b['per_shoot']} per shoot" if b["per_shoot"] else "") + ".")
-    return {"chosen": out, "bench": bench, "note": note}
+    return {"chosen": out, "bench": bench, "note": note, "count": len(out)}
 
 
 def create_from_brief(con, name, pool_ids, brief, look="leica-m9", origin=None):
@@ -631,6 +656,7 @@ def create_from_brief(con, name, pool_ids, brief, look="leica-m9", origin=None):
     r = choose(con, pool_ids, b)
     if not r["chosen"]:
         raise ValueError(r["note"] or "No photos fit this brief.")
+    b["count"] = len(r["chosen"]) if b["auto"] else b["count"]
     source = {"type": "photos", "ids": pool_ids, "brief": b, "from": origin,
               "reasons": {str(x["id"]): x["reasons"] for x in r["chosen"]}}
     cur = con.execute("INSERT INTO essays (name, look, target, source) VALUES (?,?,?,?)",
@@ -746,6 +772,8 @@ def rechoose(con, essay_id, brief):
     order = [c for c in chosen if c not in locked]
     for pid, pos in sorted(locked_pos.items(), key=lambda kv: kv[1]):
         order.insert(min(pos, len(order)), pid)
+    if b["auto"]:
+        b["count"] = len(r["chosen"])
     src.update(brief=b, reasons={str(x["id"]): x["reasons"] for x in r["chosen"]})
     con.execute("UPDATE essays SET source=?, target=?, updated_at=datetime('now') WHERE id=?",
                 (json.dumps(src), b["count"], essay_id))

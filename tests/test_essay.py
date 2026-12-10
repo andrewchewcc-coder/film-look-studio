@@ -132,6 +132,36 @@ def test_choose_from_a_brief(monkeypatch):
     assert [x["id"] for x in r["chosen"]][0] == 6 and "you locked it" in r["chosen"][0]["reasons"]
 
 
+def test_let_the_app_decide_how_many(monkeypatch):
+    import numpy as np
+    from filmlook.library import essay
+    rng = np.random.default_rng(1)
+    # 40 different photos: 12 strong ones (and fitting the theme), the rest clearly weaker
+    info = {}
+    for i in range(1, 41):
+        vec = rng.normal(size=16).astype(np.float32); vec /= np.linalg.norm(vec)
+        strong = i <= 12
+        info[i] = {"z": 1.2 if strong else -0.8, "fit": 0.8 if strong else -0.5, "mono": False, "folder": 1,
+                   "shoot": "shoot", "graded": True, "flag": None, "rating": 0, "scale": None, "vec": vec}
+    monkeypatch.setattr(essay, "_pool_info", lambda con, ids, theme: {i: dict(info[i]) for i in ids})
+    r = essay.choose(None, list(info), {"auto": True, "count": 3, "theme": "mosque"})
+    assert r["count"] == 12 and {x["id"] for x in r["chosen"]} == set(range(1, 13))   # the typed number is ignored
+    assert r["note"].startswith("The app chose 12") and "mosque" in r["note"]
+    # never fewer than 8 (here only 3 are strong), never more than 20 (here all 40 are)
+    for i in info:
+        info[i].update(z=1.2 if i <= 3 else -0.8, fit=0.0)
+    assert essay.choose(None, list(info), {"auto": True})["count"] == essay.AUTO_MIN
+    for i in info:
+        info[i].update(z=1.0, fit=0.0)
+    r = essay.choose(None, list(info), {"auto": True})
+    assert r["count"] == essay.AUTO_MAX and "type a number" in r["note"]
+    # locked photos count towards it and always stay
+    for i in info:
+        info[i].update(z=1.2 if i <= 12 else -0.8)
+    r = essay.choose(None, list(info), {"auto": True}, keep=[30, 31])
+    assert {30, 31} <= {x["id"] for x in r["chosen"]} and r["count"] == 14
+
+
 def test_book_pdf_writer_makes_valid_pages(tmp_path):
     from PIL import Image
     from filmlook.library import essay_book

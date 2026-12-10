@@ -225,6 +225,13 @@ def test_click_through_every_tab(app):
         page.evaluate(f"""async () => {{ await esLoad({app['essay']}); await new Promise(r => setTimeout(r, 2500));
             for (const p of ["check", "ai", "pairs", "bench", "fill", "export", "book", "contact", "publish", "brief"]) {{
                 await esPanel(p); await new Promise(r => setTimeout(r, 1500)); }} }}""")
+        # Brief: "Let the app decide" greys out the number (both forms)
+        auto = page.evaluate("""async () => { await esPanel("brief"); await new Promise(r => setTimeout(r, 800));
+            const box = $("ebAuto"); box.checked = true; box.onchange();
+            $("brAuto").checked = true; $("brAuto").onchange();
+            return [$("ebCount").disabled, $("brCount").disabled].join(" "); }""")
+        assert auto == "true true", auto
+        page.evaluate("""() => { $("brAuto").checked = false; $("brAuto").onchange(); }""")
         # Pairs → Side by side: the two land on facing pages and show in Spreads view, outlined in green.
         # The test essay may have no suggested pairs: then the button's own steps run for photos 1 and 4.
         sbs = page.evaluate("""async () => { await esPanel("pairs"); await new Promise(r => setTimeout(r, 2000));
