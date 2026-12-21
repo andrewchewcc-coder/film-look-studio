@@ -18,8 +18,9 @@ def wp(monkeypatch, tmp_path):
     monkeypatch.setattr(publish, "get_password", lambda s=None: "abcd efgh ijkl mnop qrst uvwx")
     monkeypatch.setattr(publish, "LIBRARY_DIR", tmp_path)
     monkeypatch.setattr(publish, "single_item", lambda con, pid: {
-        "photo_id": pid, "stem": "26-12-07-16-27-32", "src": "x", "online": True, "drive": "SSD"})
-    monkeypatch.setattr(publish, "prepare_image", lambda con, it, r, edge, strip, dst: (dst.write_bytes(b"jpg"), dst)[1])
+        "photo_id": pid, "stem": "26-12-07-16-27-32", "name": "26-12-07-16-27-32_ektar-100-like", "src": "x", "online": True, "drive": "SSD"})
+    monkeypatch.setattr(publish, "single_image", lambda it, edge: None)
+    monkeypatch.setattr(publish, "_save_web", lambda im, src, strip, dst: dst.write_bytes(b"jpg"))
     monkeypatch.setattr("time.sleep", lambda s: None)
     yield w
     w.close()
@@ -57,7 +58,7 @@ def test_on_page():
 def test_upload_adds_the_photo_with_its_caption(wp, tmp_path):
     r = publish.upload_single(None, 7, caption="run rain run", position="end")
     m = wp.media[2000]
-    assert m["source_url"].endswith("/26-12-07-16-27-32.jpg")                   # the theme reads the date from the name
+    assert m["source_url"].endswith("/26-12-07-16-27-32_ektar-100-like.jpg")    # the theme reads the date from the name
     assert m["caption"] == "run rain run" and m["alt_text"] == "run rain run"
     assert publish.page_images(wp.raw) == [42, 50, 43, 2000] and r["count"] == 4 and r["visible"]
     assert "post=1652" in r["edit"]
@@ -100,3 +101,76 @@ def test_edits_made_meanwhile_are_kept(wp, monkeypatch):
     monkeypatch.setattr(publish, "upload_media", edit_then_upload)
     publish.upload_single(None, 7)
     assert "all stamped" in wp.raw and "wp-image-2000" in wp.raw
+
+
+def test_a_name_is_never_used_twice(wp):
+    """Even after the first one was deleted in WordPress: browsers may still hold the old photo at that address."""
+    names = []
+    for _ in range(3):
+        publish.upload_single(None, 7)
+        names.append(Path(wp.media[max(wp.media)]["source_url"]).name)
+        wp.raw = PAGE                                                            # taken off the page again
+    base = "26-12-07-16-27-32_ektar-100-like"
+    assert names == [f"{base}.jpg", f"{base}-2.jpg", f"{base}-3.jpg"]
+    assert publish.unique_name("23-04-05-14-56-56-IG", PAGE) == "23-04-05-14-56-56-IG_2"     # on the page already
+
+
+def test_your_latest_work_is_what_goes_up(tmp_path, monkeypatch):
+    """21 Dec 2026: a new grade not exported yet went up as an old 880 px Instagram copy."""
+    import os
+    from PIL import Image
+    from filmlook import edits
+    from filmlook.library import db, scan
+    shoot = tmp_path / "photos" / "2024 03 21 Test"
+    (shoot / "graded").mkdir(parents=True)
+    stem = "24-03-21-10-42-22"
+    raw, ig = shoot / f"{stem}.RAF", shoot / f"{stem}-IG.jpg"
+    Image.new("RGB", (3000, 2000), (90, 90, 90)).save(raw, "JPEG")
+    Image.new("RGB", (880, 586), (200, 0, 0)).save(ig)
+    os.utime(ig, (1740752304, 1740752304))
+    monkeypatch.setattr(scan, "read_exif", lambda paths: {})
+    monkeypatch.setattr(scan.drives, "_volume_info", lambda mount: ("TEST-UUID", "Test"))
+    monkeypatch.setattr("filmlook.raw.full_size", lambda p: (3000, 2000))
+    con = db.connect(tmp_path / "lib.db")
+    monkeypatch.setattr(edits, "_con", lambda: con)
+    scan.add_root(con, tmp_path / "photos")
+    scan.scan(con)
+    pid = con.execute("SELECT photo_id FROM files WHERE rel_path LIKE '%.RAF'").fetchone()[0]
+    it = publish.single_item(con, pid)
+    assert (it["kind"], it["size"], it["small"], it["name"]) == ("graded", [880, 586], True, f"{stem}-IG")   # nothing newer: said to be small
+
+    edits.put_grade(raw, "ektar-100", {"strength": 1, "exposure": 0.2})
+    it = publish.single_item(con, pid)
+    assert it["kind"] == "raw" and it["newer"] and it["src"] == str(raw) and not it["small"] and not it["stale"]
+    assert it["name"].startswith(stem + "_") and it["size"] == [3000, 2000]
+
+    new = shoot / "graded" / f"{stem}_ektar-100-like.jpg"                        # exported: that file now, under its own name
+    Image.fromarray(__import__("numpy").random.default_rng(1).integers(0, 255, (1800, 2700, 3), "uint8")).save(new)
+    os.utime(new, (4e9, 4e9))
+    scan.scan(con)
+    it = publish.single_item(con, pid)
+    assert (it["kind"], it["src"], it["name"], it["size"]) == ("graded", str(new), f"{stem}_ektar-100-like", [2700, 1800])
+    assert publish.single_image(it, 2048).size == (2048, 1365)
+    ig.unlink(); new.unlink(); raw.unlink()
+    assert publish.single_item(con, pid)["online"] is False
+
+
+def test_library_search_by_number(tmp_path, monkeypatch):
+    from filmlook.library import db, scan, search
+    f = search.file_name_in
+    assert f("24-03-21-10-42-22") == f(" https://x.com/uploads/2026/12/24-03-21-10-42-22_ektar-100-like-2-1024x683.jpg ") == "24-03-21-10-42-22"
+    assert f("DSCF1234.RAF") == f("DSCF1234") == "DSCF1234" and f("tokyo-wait-scaled.jpg") == "tokyo-wait"
+    assert not any(map(f, ["rain at night", "red umbrella", "2025", "black and white", "Chinatown", "may 2025", "2025-03-21"]))
+    shoot = tmp_path / "photos" / "2024 03 21 Test"
+    shoot.mkdir(parents=True)
+    for n in ("24-03-21-10-42-22.dng", "24-03-21-10-42-22-IG.jpg", "24-03-21-10-42-22-2.dng", "24-03-21-11-00-00.dng", "DSCF1234.dng"):
+        (shoot / n).write_bytes(n.encode() * 1000)
+    monkeypatch.setattr(scan, "read_exif", lambda paths: {})
+    monkeypatch.setattr(scan.drives, "_volume_info", lambda mount: ("TEST-UUID", "Test"))
+    con = db.connect(tmp_path / "lib.db")
+    scan.add_root(con, tmp_path / "photos")
+    scan.scan(con)
+    got = lambda q: [r["name"] for r in search.search(con, q, categories=["street"])["results"]]
+    assert got("24-03-21-10-42-22") == ["24-03-21-10-42-22.dng", "24-03-21-10-42-22-2.dng"]      # the exact one first
+    assert len(got("24-03-21")) == 3 and got("dscf1234") == ["DSCF1234.dng"]
+    assert search.search(con, "24-03-21-10-42-59")["total"] == 0

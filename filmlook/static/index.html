@@ -335,6 +335,7 @@
   #sfBox[hidden] { display: none; }
   #sfBox .box { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 18px; width: min(480px, 100%); max-height: 90vh; overflow-y: auto; }
   #sfBox h3 { margin: 0 0 10px; font-size: 16px; }
+  #sfBox .warn.small { margin: 8px 0; padding: 7px 10px; border-left: 3px solid #c98a1b; background: #fdf3dc; color: #5c3d00; border-radius: 4px; }
   #sfBox .pic { display: block; max-width: 100%; max-height: 240px; margin: 0 auto; border-radius: 4px; }
   #sfBox label.f { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 4px; }
   #sfBox input[type=text] { width: 100%; height: 34px; box-sizing: border-box; background: var(--field); border: 1px solid var(--line); color: var(--text); padding: 0 8px; border-radius: 6px; font: inherit; }
@@ -885,7 +886,7 @@ body.nopub #lbPublish, body.nopub #esPanelTabs [data-p="publish"], body.nopub #e
     </div>
   </div>
   <div id="libMain">
-    <div id="lbSearchRow"><input type="search" id="libq" placeholder="Search your photos: rain at night, red umbrella, black and white, 2025, Chinatown…" spellcheck="false" title="Search (⌘F)">
+    <div id="lbSearchRow"><input type="search" id="libq" placeholder="Search your photos: rain at night, red umbrella, Chinatown, 24-03-21-10-42-22…" spellcheck="false" title="Search (⌘F)">
       <div id="lbSteer" hidden></div></div>
     <div id="libHead">
       <div><div id="lbTitle">All shoots</div><div id="lbSub" class="small"></div></div>
@@ -1915,10 +1916,11 @@ async function grBack() {
   let r;
   try { r = await (await api("/api/export_grade?" + q({ name }))).json(); } catch (e) { return status(e.message, true); }
   if (S.current !== name) return;
+  if (r.outside && !confirm(`${r.file} wasn't made in Pyro Lab, so its settings aren't known here.\n\nClear this photo's look, sliders and crop in Pyro Lab, so that JPG counts as your version again? The JPG and the original aren't changed. ⌘Z brings back the look and sliders, but not the crop.`)) return;
   const h = grHist(); h.undo.push(S.lastSaved); h.redo = [];
-  grSet({ look: S.looks.some(l => l.id === r.look) || r.look === "neutral" ? r.look : "neutral", adjust: r.adjust });
+  await grSet({ look: S.looks.some(l => l.id === r.look) || r.look === "neutral" ? r.look : "neutral", adjust: r.adjust });
   if (JSON.stringify(r.geometry) !== JSON.stringify(S.edit && S.edit.geometry)) await saveEdit(r.geometry, name);
-  status(`Back to the settings of ${r.file}. ⌘Z undoes it.`);
+  status(r.outside ? `Look, sliders and crop cleared. ${r.file} is your version again.` : `Back to the settings of ${r.file}. ⌘Z undoes it.`);
 }
 function grButtons() {
   const h = S.current ? grHist() : { undo: [], redo: [] };
@@ -1930,8 +1932,10 @@ function grSet(state) {                      // show a grade and remember it, wi
   S.gradeKey = gradeKey(); S.lastSaved = { look: S.look, adjust: JSON.parse(JSON.stringify(S.adjust)) };
   syncSliders(); showLookInfo();
   document.querySelectorAll(".look").forEach(d => d.classList.toggle("active", d.dataset.id === S.look));
-  api("/api/grade", esJSON({ name: S.current, look: S.look, adjust: S.adjust })).then(r => r.json()).then(r => markEdited(S.current, !!r.grade, r.stale)).catch(() => {});
+  const name = S.current;
+  const saved = api("/api/grade", esJSON({ name, look: S.look, adjust: S.adjust })).then(r => r.json()).then(r => markEdited(name, !!r.grade, r.stale)).catch(() => {});
   renderBig(); grButtons();
+  return saved;
 }
 function grUndo() {
   if (!S.current) return; saveGradeNow();
@@ -2497,7 +2501,8 @@ async function runSearch(more = false, atLeast = 0) {
   $("more").hidden = L.offset >= L.total;
   const order = p.q && !tagOnly ? "best match first" : p.order === "oldest" ? "shooting order" : "newest first";
   const asked = p.q ? `“${p.q}”` : "photos like the one you chose";
-  $("lbSub").textContent = tagOnly ? `${L.total.toLocaleString()} photos tagged ${res.understood.tags.map(t => `“${t}”`).join(" and ")} · ${order}` : p.q || L.like.length ? `${(res.strong || 0).toLocaleString()} clear matches for ${asked}${understood(res.understood)}${L.like.length || L.unlike.length ? " · steered by your choices" : ""} · best match first` : `${L.total.toLocaleString()} photos · ${order}`;
+  const byName = res.understood && res.understood.name;
+  $("lbSub").textContent = byName ? `${L.total.toLocaleString()} photo${L.total === 1 ? "" : "s"} with “${byName}” in the file name` : tagOnly ? `${L.total.toLocaleString()} photos tagged ${res.understood.tags.map(t => `“${t}”`).join(" and ")} · ${order}` : p.q || L.like.length ? `${(res.strong || 0).toLocaleString()} clear matches for ${asked}${understood(res.understood)}${L.like.length || L.unlike.length ? " · steered by your choices" : ""} · best match first` : `${L.total.toLocaleString()} photos · ${order}`;
   $("libEmpty").hidden = L.total > 0;
   $("libEmpty").textContent = L.total ? "" : "No photos match. Try other words or loosen the filters.";
   lbCount(); lbNoteDeleted(); lbCullButton(); lbRecheck();
@@ -5605,9 +5610,13 @@ async function sfOpen(id, caption = "") {
   const warn = [
     !p.online ? `Plug in ${esc(p.drive || "the drive with this photo")} first.` : "",
     d.already ? "This photo looks like it's already on the page. Adding it again would show it twice." : "",
-    p.stale ? "You changed the grade after exporting. Your website would get the exported version: export again first if you want the latest." : ""].filter(Boolean);
-  B.innerHTML = `<img class="pic" src="/api/essays/thumb/${id}?v=${PICV}" alt="">
-    <div class="small" style="text-align:center">${esc(p.stem)}${p.kind === "raw" ? " · not exported yet, so it's developed now with your grade (or your default look)" : ""}</div>
+    p.stale ? "You changed the grade or crop after exporting. Your website would get the exported version: export again first if you want the latest." : "",
+    p.small ? `This picture is small (${p.size[0]} × ${p.size[1]}), so it will look small or soft full screen. ${p.kind === "graded" ? "It may be an old web or Instagram copy: grade the RAW or export it again for full size." : ""}` : ""].filter(Boolean);
+  const when = p.date ? new Date(p.date).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+  const from = !p.online ? "" : p.kind === "graded" ? `Your exported JPG <b>${esc(p.file)}</b>, made ${esc(when)}`
+    : `Your ${p.newer ? "latest grade (newer than your exported JPG)" : "grade (not exported yet)"}: <b>${esc(p.look)}</b>, developed from ${esc(p.file)}`;
+  B.innerHTML = `<img class="pic" src="/api/publish/single/${id}/preview?v=${Date.now()}" alt="The photo that will be sent">
+    <div class="small" id="sfFrom" style="text-align:center">${from ? `${from} · ${p.size[0]} × ${p.size[1]}<br>On your website: ${esc(p.upload_name)}` : esc(p.stem)}</div>
     ${warn.map(w => `<div class="warn small">${w}</div>`).join("")}
     <label class="f" for="sfCap">Caption (shown under the photo; can be empty)</label><input type="text" id="sfCap" maxlength="200" value="${esc(caption)}" placeholder="e.g. run rain run">
     <label class="f" for="sfAlt">Description for blind visitors and Google (optional; the caption is used if empty)</label><input type="text" id="sfAlt" maxlength="250" placeholder="e.g. A person in black running through heavy rain">
@@ -5618,7 +5627,7 @@ async function sfOpen(id, caption = "") {
   $("sfGo").hidden = !p.online; $("sfGo").disabled = false; $("sfCap").focus();
   $("sfGo").onclick = async () => {
     const body = { photo_id: id, caption: $("sfCap").value.trim(), alt: $("sfAlt").value.trim(), position: $("sfPos").value, strip_gps: $("sfGps").checked };
-    if (!confirm(`Add this photo to your live Single frames page?\n\n• Photo: ${p.stem}\n• Caption: ${body.caption || "(none)"}\n• Place: ${body.position === "start" ? "first" : "last"}\n\n` +
+    if (!confirm(`Add this photo to your live Single frames page?\n\n• Photo: ${p.upload_name}\n• From: ${p.kind === "graded" ? "your exported JPG, made " + when : "your latest grade (" + p.look + ")"}\n• Caption: ${body.caption || "(none)"}\n• Place: ${body.position === "start" ? "first" : "last"}\n\n` +
       `Visitors can see it straight away. The photos and text already on the page stay as they are.` + (d.already ? "\n\nThis photo looks like it's already on the page." : ""))) return;
     $("sfGo").disabled = true;
     try { SF.job = (await (await api("/api/publish/single", esJSON(body))).json()).job; sfJob(); }

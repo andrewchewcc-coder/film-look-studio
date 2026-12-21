@@ -298,10 +298,17 @@ def test_single_frame_from_library_grade_and_essays(app):
             page.get_by_role("button", name="Library", exact=True).first.click()
             page.evaluate("""async () => { $("lbMode").value = ""; $("libq").value = ""; await runSearch(); lbClearSel(); }""")
             assert not page.is_visible("#lbSingle")                       # only with exactly one photo selected
+            page.evaluate("""async () => { $("libq").value = "25-05-04-18-15-02"; await runSearch(); }""")     # a photo's number
+            assert page.evaluate("L.photos.map(p => p.name).join()") == "25-05-04-18-15-02.jpg"
+            assert "1 photo with" in page.inner_text("#lbSub")
+            page.evaluate("""async () => { $("libq").value = ""; await runSearch(); }""")
             page.evaluate("lbSelect(0, {})")
             page.click("#lbSingle")
             page.wait_for_selector("#sfCap")
             page.fill("#sfCap", "run rain run")
+            page.wait_for_function("document.querySelector('#sfBody .pic').naturalWidth > 0", timeout=60000)
+            assert "1200 × 800" in page.inner_text("#sfFrom") and "On your website: 25-05-04-18-15-" in page.inner_text("#sfFrom")
+            assert "This picture is small" in page.inner_text("#sfBody")
             if os.environ.get("FLS_SHOT"):
                 page.wait_for_timeout(500)
                 page.screenshot(path=os.environ["FLS_SHOT"])
@@ -343,3 +350,36 @@ def test_single_frame_from_library_grade_and_essays(app):
         wp.close()
         (app["library"] / "publish.json").unlink()
     assert not errors, errors[:5]
+
+
+def test_single_back_to_a_jpg_from_another_program(app):
+    """Back to exported version when the JPG has no recipe beside it: asks, clears everything here, up to date."""
+    from playwright.sync_api import sync_playwright
+    os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(BROWSERS)
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1400, "height": 900})
+        asked = []
+        page.on("dialog", lambda d: (asked.append(d.message), d.accept()))
+        page.goto(app["url"])
+        page.wait_for_function("S.photos && S.photos.length && S.current && S.edit")
+        name = page.evaluate("""async () => {
+            setTab("grade"); await select(S.photos[S.photos.length - 1]);
+            await exportNames([S.current]);
+            for (let k = 0; k < 120 && !S.exported.has(S.current); k++) await new Promise(r => setTimeout(r, 500));
+            await exportsSeen(); return S.current; }""")
+        sides = [f for f in (app["library"].parent / "photos").rglob("*.recipe.json") if f.name.startswith(Path(name).stem)]
+        assert sides
+        for f in sides:
+            f.unlink()                                    # now it looks like a JPG from ON1
+        r = page.evaluate("""async () => {
+            S.look = "leica-m9"; S.adjust.contrast = 0.2; saveGradeSoon(); saveGradeNow();
+            await saveEdit({ ...S.edit.geometry, angle: 1.5, crop: [0.1, 0.1, 0.7, 0.7] }); await new Promise(r => setTimeout(r, 1000));
+            const before = S.stale.has(S.current) && !$("grBack").hidden;
+            $("grBack").click(); await new Promise(r => setTimeout(r, 2000));
+            const st = (await (await api("/api/state")).json()).stale;
+            return { before, stale: S.stale.has(S.current), hidden: $("grBack").hidden, look: S.look, crop: S.edit.geometry.crop, server: st.includes(S.current) }; }""")
+        browser.close()
+    assert r["before"] and not r["stale"] and r["hidden"] and not r["server"], r
+    assert r["look"] == "neutral" and not r["crop"], r
+    assert len(asked) == 1 and "wasn't made in Pyro Lab" in asked[0], asked

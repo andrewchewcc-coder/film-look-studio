@@ -219,19 +219,22 @@ def post_content(intro, media, closing="", captions=False, style="carousel"):
 
 def prepare_image(con, item, recipe, edge, strip_gps, dst):
     """A web-size JPEG of one essay photo: the largest graded JPG, else the RAW with its grade + crop."""
-    from PIL import Image
     from .library import essay_book
+    _save_web(essay_book.photo_image(con, item, recipe, edge), item["src"], strip_gps, dst)
+    return dst
+
+
+def _save_web(im, src, strip_gps, dst):
+    """Save a web JPEG with the photo's own details (date, camera), without the GPS place if asked."""
     from . import engine
-    im = essay_book.photo_image(con, item, recipe, edge)
     im.save(dst, "JPEG", quality=90, subsampling=0, icc_profile=engine._SRGB_ICC)
-    engine.copy_metadata(item["src"], dst)
+    engine.copy_metadata(src, dst)
     if strip_gps:
         import shutil
         exiftool = shutil.which("exiftool")
         if exiftool:
             subprocess.run([exiftool, "-q", "-q", "-overwrite_original", "-gps:all=", "-xmp:geotag=", str(dst)],
                            check=False, capture_output=True)
-    return dst
 
 
 def upload_media(path, title, alt, s=None, password=None, caption=None):
@@ -408,20 +411,103 @@ def _visible(link, url):
     return False
 
 
+SMALL_EDGE = 1600          # his web host shows photos at 1600 px: anything smaller looks soft full screen
+
+
 def single_item(con, photo_id):
-    from .library import essay_out
-    items = essay_out.plan_photos(con, [(photo_id, "")])
-    if not items:
+    """The photo and exactly what would be sent: your latest work. That's the newest full-size exported JPG, or the
+    RAW with your grade when you graded after that export (or never exported). `kind` says which; `src` is the
+    file; `name` = the uploaded file's name (without .jpg) before `unique_name`."""
+    from datetime import datetime
+    from . import appsettings, edits, geometry, raw, recipes
+    from .library import drives, essay, essay_out
+    it = essay_out.plan_photos(con, [(photo_id, "")])[0]
+    prim = con.execute("""SELECT f.drive_id, f.rel_path, f.missing FROM photos p JOIN files f ON f.id = p.primary_file_id
+                          WHERE p.id=?""", (photo_id,)).fetchone()
+    if not prim:
         raise WPError("That photo isn't in your library any more.")
-    return items[0]
+    mounts = drives.online_mounts(con)
+    orig = Path(mounts[prim["drive_id"]]) / prim["rel_path"] if prim["drive_id"] in mounts and not prim["missing"] else None
+    orig = orig if orig and orig.exists() else None
+    exp = essay.full_export(con, photo_id, mounts)
+    grade = edits.get_grade(orig) if orig else None
+    if orig and (exp is None and (it["kind"] == "raw" or it["online"]) or it["stale"] and grade):
+        look = grade["look"] if grade else appsettings.load()["default_look"]
+        try:
+            look = recipes.load_look(look)["name"]
+        except KeyError:
+            look = "neutral"
+        it.update(kind="raw", src=str(orig), online=True, newer=bool(exp), stale=False, look=look,
+                  name=f"{it['stem']}_{recipes.slug(look)}", date=None,
+                  size=list(geometry.output_size(*raw.full_size(orig), edits.get(orig))))
+    elif exp:
+        from PIL import Image
+        with Image.open(exp) as im:
+            size = list(im.size)
+        it.update(kind="graded", src=str(exp), newer=False, look=None, size=size,
+                  name=exp.stem if it["stem"].lower() in exp.stem.lower() else f"{it['stem']}_{exp.stem}",
+                  date=datetime.fromtimestamp(exp.stat().st_mtime).isoformat(timespec="minutes"))
+    else:
+        it.update(online=False, newer=False, look=None, size=None, name=it["stem"], date=None)
+    it["name"] = essay_out.safe_name(it["name"], 120).replace(" ", "-")
+    it["small"] = bool(it["size"]) and max(it["size"]) < SMALL_EDGE
+    return it
+
+
+def single_image(it, edge):
+    """The picture `single_item` describes, no larger than `edge`."""
+    from PIL import Image, ImageOps
+    from . import appsettings, edits, engine, geometry, raw, recipes
+    from .library import essay_out
+    if it["kind"] == "graded":
+        im = Image.open(it["src"])
+        im.draft("RGB", (edge, edge))
+        im = ImageOps.exif_transpose(im).convert("RGB")
+    else:
+        src = Path(it["src"])
+        recipe, geom = essay_out._own_recipe(src) or recipes.load_look(appsettings.load()["default_look"]), edits.get(src)
+        if edge <= 1200:                                      # the box's preview: Grade's fast render
+            W, H = geometry.output_size(*raw.full_size(src), geom)
+            im = engine.render_region(src, recipe, geom, [0, 0, 1, 1], min(W, edge if W >= H else round(edge * W / H)))
+        else:
+            im = Image.fromarray(engine.render_full(src, recipe, geom=geom))
+    if max(im.size) > edge:
+        im.thumbnail((edge, edge), Image.LANCZOS)
+    return im
+
+
+def _names_file():
+    return LIBRARY_DIR / "website-names.json"
+
+
+def _used_names():
+    try:
+        return set(json.loads(_names_file().read_text()))
+    except (OSError, ValueError):
+        return set()
+
+
+def unique_name(name, raw):
+    """`name`, or name-2, name-3… if a photo with that name was ever sent, even one deleted since: browsers keep
+    a photo for days by its address, so a new photo at an old address would show the old one."""
+    used = {u.lower() for u in _used_names()}
+    taken = lambda n: n.lower() in used or re.search(rf"/{re.escape(n)}(?:-\d+x\d+|-scaled)?\.jpe?g", raw, re.I)
+    sep = "-" if "_" in name else "_"                        # 24-03-21-10-42-22-2 would read as another photo's number
+    k, n = 2, name
+    while taken(n):
+        n, k = f"{name}{sep}{k}", k + 1
+    return n
+
+
+def _remember_name(name):
+    LIBRARY_DIR.mkdir(parents=True, exist_ok=True)
+    _names_file().write_text(json.dumps(sorted(_used_names() | {name}), indent=0))
 
 
 def upload_single(con, photo_id, caption="", alt="", position="end", size=2048, strip_gps=True, job=None,
                   cancelled=lambda: False):
     """Upload one photo and add it to the live Single frames page. Returns {"media_id", "link", "edit", "visible"}."""
     import tempfile
-    from . import appsettings, recipes
-    from .library.essay_out import safe_name
     job = job if job is not None else {}
     job.update(total=4, done=0, current="checking your Single frames page")
     s = load_settings()
@@ -433,12 +519,14 @@ def upload_single(con, photo_id, caption="", alt="", position="end", size=2048, 
     caption, alt = (caption or "").strip(), (alt or "").strip()
     with tempfile.TemporaryDirectory() as tmp:
         job.update(done=1, current="preparing the photo")
-        dst = Path(tmp) / (safe_name(it["stem"]).replace(" ", "-") + ".jpg")        # the theme reads the date from this name
-        prepare_image(con, it, recipes.load_look(appsettings.load()["default_look"]), int(size), strip_gps, dst)
+        name = unique_name(it["name"], page["raw"])            # starts with the photo's number: the theme reads the date from it
+        dst = Path(tmp) / f"{name}.jpg"
+        _save_web(single_image(it, int(size)), it["src"], strip_gps, dst)
         if cancelled():
             return None
         job.update(done=2, current="uploading the photo")
-        m = upload_media(dst, it["stem"], alt or caption, s, caption=caption)
+        m = upload_media(dst, name, alt or caption, s, caption=caption)
+        _remember_name(name)
     job["uploaded"] = [m["id"]]
     if cancelled():
         job["note"] = "The photo is in your Media Library, but wasn't added to the page."

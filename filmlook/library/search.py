@@ -185,6 +185,35 @@ def _z(x):
     return (x - np.median(x)) / max(float(x.std()), 1e-6)
 
 
+_STAMP = re.compile(r"(?<!\d)\d{2}(?:-\d{2}){2,5}(?!\d)")          # 24-03-21-10-42-22 (or its start: 24-03-21)
+_CAMERA_NAME = re.compile(r"_?[A-Za-z]{1,5}_?\d{4,8}(?:[-_ ].*)?")      # DSCF1234, L1000123, IMG_0042
+
+
+def file_name_in(text):
+    """The part of a search that is a photo's file name, or None: its number (24-03-21-10-42-22), a camera
+    name, or any .jpg / .RAF name or web address, without the bits a website adds (-2048x1365, -scaled)."""
+    t = text.strip().strip("\"'")
+    m = _STAMP.search(t)
+    if m:
+        return m.group(0)
+    base = re.split(r"[/\\]", t)[-1]
+    name = re.sub(r"\.(jpe?g|raf|dng|arw|nef|cr[23]|rw2|orf|tiff?|heic|png)$", "", base, flags=re.I)
+    if name != base:
+        return re.sub(r"-(?:\d+x\d+|scaled)$", "", name) or None
+    return name if _CAMERA_NAME.fullmatch(t) else None
+
+
+def _by_name(con, name, filters):
+    """Photos with a file (original or graded JPG) whose name contains this. All kinds of photo, not only
+    street and travel: whoever types a number wants that photo."""
+    where, args = _filters({**filters, "categories": None})
+    like = re.sub(r"([\\%_])", r"\\\1", name)
+    ids = {r[0] for r in con.execute("SELECT photo_id, rel_path FROM files WHERE photo_id IS NOT NULL AND rel_path LIKE ? "
+                                     "ESCAPE '\\'", (f"%{like}%",)) if name.lower() in PurePath(r[1]).name.lower()}
+    rows = [r for r in con.execute(SELECT + where, args) if r["id"] in ids] if ids else []
+    return sorted(rows, key=lambda r: (PurePath(r["rel_path"]).stem.lower() != name.lower(), r["capture_time"] or "", r["rel_path"]))
+
+
 def search(con, text="", limit=200, offset=0, order="newest", like=(), unlike=(), **filters):
     """Return {total, results}. With text, ranked by match; otherwise newest first
     (order="oldest": shooting order, as when looking through one shoot).
@@ -192,9 +221,17 @@ def search(con, text="", limit=200, offset=0, order="newest", like=(), unlike=()
     The words are understood in parts: a year or month filters, colour words check the photo's
     actual colours, words in a shoot's folder name (a place, an event) favour that shoot, and the
     rest is matched by the picture model. Near-identical frames are grouped behind the best one.
+    A file name or its number (24-03-21-10-42-22) finds exactly that photo.
     `like` / `unlike`: photo ids marked "More like this" / "Not this" to steer the results (they
     work with or without words)."""
     mounts = drives.online_mounts(con)
+    name = file_name_in(text) if text.strip() else None
+    if name:
+        rows = _by_name(con, name, filters)
+        if rows or name.count("-") == 5:      # a whole number that isn't there: say so, don't guess
+            return {"total": len(rows), "strong": len(rows), "understood": {"tags": [], "name": name},
+                    "results": _with_tags(con, [{**_shape(r, mounts), "strong": True, "similar": 0, "grouped": False, "steer": None}
+                                                for r in rows[offset:offset + limit]])}
     named = []
     if text.strip():                          # a tag typed in the search is exact: only photos with it
         named, text = tagdb.find_in(con, text)

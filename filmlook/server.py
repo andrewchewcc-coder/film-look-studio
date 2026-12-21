@@ -423,6 +423,11 @@ def _settle(p):
     jpg, side = _export_side(p)
     if jpg is None:
         return None
+    if side is None and geometry.is_identity(edits.get(p)):
+        g = edits.get_grade(p)             # JPG made in another program: with nothing set here, it is the version
+        if g is None or edits.is_plain(g["look"], g["adjust"]):
+            edits.put_grade(p, "neutral", {})      # (also drops a remembered plain grade)
+            return False
     if exported.matches(side, _saved_recipe(p), edits.get(p)):
         edits.settle_to_export(p, jpg.stat().st_mtime)
         return False
@@ -447,6 +452,8 @@ def export_grade(name: str):
     jpg, side = _export_side(p)
     if jpg is None:
         raise HTTPException(404, "This photo hasn't been exported yet.")
+    if side is None:                       # made in another program: going back = nothing set here
+        return {"look": "neutral", "adjust": {}, "geometry": geometry.normalise(None), "file": jpg.name, "outside": True}
     g = exported.grade_of(side)
     if g is None:
         raise HTTPException(409, "This JPG was made with a look that has changed since, so its exact settings "
@@ -1411,9 +1418,24 @@ def publish_single_info(pid: int):
         page = publish.single_page()
     except publish.WPError as e:
         raise HTTPException(400, str(e))
-    return {"photo": {k: it[k] for k in ("photo_id", "stem", "kind", "stale", "online", "drive")},
+    return {"photo": {**{k: it[k] for k in ("photo_id", "stem", "kind", "stale", "online", "drive", "newer", "look", "size",
+                                            "small", "date")},
+                      "file": Path(it["src"]).name if it["src"] else None, "upload_name": publish.unique_name(it["name"], page["raw"]) + ".jpg"},
             "page": {"title": page["title"], "link": page["link"], "count": page["count"]},
             "already": publish.on_page(page["raw"], it["stem"])}
+
+
+@app.get("/api/publish/single/{pid}/preview")
+def publish_single_preview(pid: int):
+    """The picture that would be sent (your latest grade), small."""
+    from . import publish
+    try:
+        it = publish.single_item(_lib().con(), pid)
+    except publish.WPError as e:
+        raise HTTPException(400, str(e))
+    if not it["online"]:
+        return essay_thumb(pid)
+    return Response(engine.jpeg_bytes(publish.single_image(it, 1000), 85), media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
 class SingleIn(BaseModel):

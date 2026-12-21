@@ -1,6 +1,6 @@
 # Pyro Lab (formerly Film Look Studio)
 
-Version in `filmlook/__init__.py` (`__version__`, now 0.1.8; shown in ⚙ Settings and About). Bump it for each
+Version in `filmlook/__init__.py` (`__version__`, now 0.1.9; shown in ⚙ Settings and About). Bump it for each
 release to friends. The Python package stays `filmlook`; the bundle id stays com.andrewchew.filmlookstudio (keeps
 WKWebView prefs and macOS permissions). Keychain service names are still "Film Look Studio – …" (internal).
 
@@ -86,7 +86,7 @@ full-resolution JPGs. Owner: Andrew (street photographer, Leica Q3 43, macOS).
   Software, modify time = capture time, no editor history, not in graded/ — joins as role 'camera' and doesn't
   make the photo graded; the app's exports get Software=Pyro Lab <version>; old exports say Film Look Studio), `sidecars.py` (ON1/XMP, read only),
   `thumbs.py` (embedded RAW previews), `vision.py` (SigLIP 2 on MPS, categories),
-  `index.py`, `search.py` (`understand` splits a search: years/months filter, colour words use `colours.py`
+  `index.py`, `search.py` (`file_name_in`: a number / file name / web address finds that photo exactly; `understand` splits a search: years/months filter, colour words use `colours.py`
   shares (B&W = graded versions via `colours.graded_bw`), shoot-folder words boost that shoot, the rest goes
   to SigLIP; near-identical frames of a shoot are grouped at the end with "+N alike"; `like`/`unlike` ids = the Library's More like this / Not this steering,
   z-scored photo likeness added to / taken from the words' scores), `service.py` (background scan job for the app),
@@ -131,10 +131,14 @@ full-resolution JPGs. Owner: Andrew (street photographer, Leica Q3 43, macOS).
 - Single frame (`publish.upload_single`, /api/publish/single; box `#sfBox` / `sfOpen(id)` from Library `#lbSingle` (one photo selected),
   Grade `#gSingle`, Essays → Output → Single frame): one photo + Media Library caption onto the LIVE Single frames page (slug
   single-frames) after a confirm. `add_to_gallery` splices one wp:image block into the wp:gallery and changes nothing else; refuses
-  galleries it can't add to safely, before uploading. The old page is kept in LIBRARY_DIR/website-backups. File name = photo stem (the
-  theme reads the date from it). The site has LiteSpeed Cache: `visible` False → the box says to Purge All.
+  galleries it can't add to safely, before uploading. The old page is kept in LIBRARY_DIR/website-backups. `single_item` picks what is
+  sent = the latest work: newest full-size export, or the RAW + saved grade when that's newer / never exported (`newer`); the box shows
+  the file, date, size, a warning under 1600 px, and /preview renders exactly that. Uploaded name = the graded file's name (starts with the
+  number: the theme reads the date from it); `unique_name` adds -2 if ever used before (LIBRARY_DIR/website-names.json), because browsers
+  cache a photo's address for 7 days. The site has LiteSpeed Cache: `visible` False → the box says to Purge All.
   Tests only ever use tests/fake_wp.py (and a fake `security` for the Keychain in e2e), never the real site.
-- Live theme since Dec 2026: "andrewchew-folio-photobook" 1.1.0, hand-edited so stories show "caption · 1 Dec 2026" (not the time).
+- Live theme since Dec 2026: "andrewchew-folio-photobook" 1.1.0, hand-edited so stories show "caption · 1 Dec 2026" (not the time). Also: home title over the
+  hero photo, square mounts on Single frames (nothing trimmed).
 - Website redesign (Nov 2026): his own theme "Andrew Chew Folio" (dark, Archivo/Inter/IBM Plex Mono). Sections = categories Stories (14),
   Archive (15), Lab (16); Single frames is a PAGE (1652) with one gallery, not a category. Old Street works (7) / Eclectic (8) are empty
   and hidden in the Section picker (photo sections first, other non-empty categories under Other; a saved removed one switches to Stories).
@@ -267,6 +271,8 @@ error. Extend it when adding a tab, panel or button that calls the server.
   plain on an exported photo keeps a plain grades row (`keep_plain_grade`) so it still counts as changed. Exports now save `grade` {look, adjust} in the
   sidecar; Grade's ↩ Back to exported version (`#grBack`, `grBack`, shown only while out of date, one undo step) uses `/api/export_grade` →
   `exported.grade_of` (older sidecars: sliders worked out backwards, `_invert`, used only if they rebuild the recipe exactly; 154 of his 250 did).
+  A JPG with no sidecar (made in ON1 etc.) can't be compared: it is up to date exactly when nothing is set here (plain grade, no crop); `/api/export_grade`
+  then answers a plain grade + no crop with `outside: true` and the page asks before clearing.
 - Per-photo picture URLs (`/api/library/thumb`, `/api/browse/thumb|graded`, `/api/cull/view`, `/api/essays/thumb`) send `Cache-Control: no-cache` (`_RECHECK`):
   their content changes under the same address after a re-export or re-crop. Don't give them a long max-age again (the window kept old exports for a day).
   no-cache isn't enough: an open page reuses a picture it already showed under the same address. Library graded pictures carry `&e=${r.gv}` (newest
