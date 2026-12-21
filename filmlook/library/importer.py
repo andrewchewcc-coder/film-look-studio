@@ -50,7 +50,10 @@ _stop = threading.Event()
 
 # --- cards -----------------------------------------------------------------------------------------
 
-def cards(volumes=Path("/Volumes")):
+VOLUMES = Path(os.environ.get("FILMLOOK_VOLUMES", "/Volumes"))        # tests point this at an empty folder
+
+
+def cards(volumes=VOLUMES):
     """Memory cards (any plugged-in drive with a DCIM folder), with a rough count."""
     out = []
     try:

@@ -331,6 +331,17 @@
   #addEsBox select { width: 100%; height: 34px; background: var(--field); border: 1px solid var(--line); color: var(--text); padding: 0 8px; border-radius: 6px; font: inherit; }
   #tagBox { position: fixed; inset: 0; background: #000b; display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
   #tagBox[hidden] { display: none; }
+  #sfBox { position: fixed; inset: 0; background: #000b; display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
+  #sfBox[hidden] { display: none; }
+  #sfBox .box { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 18px; width: min(480px, 100%); max-height: 90vh; overflow-y: auto; }
+  #sfBox h3 { margin: 0 0 10px; font-size: 16px; }
+  #sfBox .pic { display: block; max-width: 100%; max-height: 240px; margin: 0 auto; border-radius: 4px; }
+  #sfBox label.f { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 4px; }
+  #sfBox input[type=text] { width: 100%; height: 34px; box-sizing: border-box; background: var(--field); border: 1px solid var(--line); color: var(--text); padding: 0 8px; border-radius: 6px; font: inherit; }
+  #sfBox select { height: 34px; background: var(--field); border: 1px solid var(--line); color: var(--text); padding: 0 8px; border-radius: 6px; font: inherit; }
+  #sfBox .small { margin-top: 8px; }
+  .sfPick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .sfPick button { padding: 3px; line-height: 0; } .sfPick img { height: 84px; border-radius: 3px; }
   #tagBox .box { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 18px; width: min(460px, 100%); max-height: 90vh; overflow-y: auto; }
   #tagBox h3 { margin: 0 0 4px; font-size: 16px; }
   #tagBox label { display: block; font-size: 12px; color: var(--muted); margin: 14px 0 4px; }
@@ -756,7 +767,7 @@
   #ssView.idle .ssBar { opacity: 0; pointer-events: none; }
   #ssView .ssBar .n { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; font-size: 14px; color: #ccc; }
   #ssView .ssBar button.on { background: rgba(224,179,74,.25); border-color: rgba(224,179,74,.6); }
-body.nopub #lbPublish, body.nopub #esPanelTabs [data-p="publish"], body.nopub .pubOnly { display: none !important; }
+body.nopub #lbPublish, body.nopub #esPanelTabs [data-p="publish"], body.nopub #esPanelTabs [data-p="single"], body.nopub .pubOnly { display: none !important; }
 </style>
 </head>
 <body>
@@ -884,6 +895,7 @@ body.nopub #lbPublish, body.nopub #esPanelTabs [data-p="publish"], body.nopub .p
       <button id="lbTag" hidden title="Add tags (keywords) to the selected photos, e.g. Sultan Mosque (T)">Tag…</button>
       <button id="lbAddEssay" hidden title="Add the selected photos to an essay you already have">Add to essay…</button>
       <button id="lbPublish" title="Publish these photos to your WordPress website (as an essay, in shooting order)">Publish…</button>
+      <button id="lbSingle" class="pubOnly" hidden title="Add the selected photo to the Single frames page on your website, with a caption">Single frame…</button>
       <button id="lbGrade" hidden title="Open these photos in Grade">Grade picks</button>
       <button id="lbCull" class="primary" hidden title="Go through this shoot with the app's help: similar frames grouped, a suggested pick for each">Cull this shoot</button>
       <button id="lbAll">Select all</button>
@@ -1007,7 +1019,7 @@ body.nopub #lbPublish, body.nopub #esPanelTabs [data-p="publish"], body.nopub .p
       <div id="esBoard"></div>
       <div id="esPanel"><div id="esGrip" title="Drag to resize · double-click for the standard size"></div>
         <div class="esPanelHead"><div class="seg" id="esPanelGroups"><button data-g="arrange" class="on">Arrange</button><button data-g="output">Output</button></div>
-          <div class="seg" id="esPanelTabs"><button data-p="check" title="Photobook guidelines: what works and what to fix">Check</button><button data-p="ai" title="Claude reviews the essay like a photobook editor">AI editor</button><button data-p="pairs" class="on">Pairs</button><button data-p="bench" title="Photos from your selection that weren't chosen">Bench</button><button data-p="fill">Fill the gap</button><button data-p="replace" hidden>Replace</button><button data-p="export" title="The photos in order as 01_title.jpg, in a new folder">JPG folder</button><button data-p="book" title="A print-ready book or zine PDF">Book / zine PDF</button><button data-p="contact" title="A PDF contact sheet with numbers and titles">Contact sheet PDF</button><button data-p="publish" title="Publish to your WordPress website (as a draft)">Website draft</button><button data-p="brief" hidden>Brief</button></div></div>
+          <div class="seg" id="esPanelTabs"><button data-p="check" title="Photobook guidelines: what works and what to fix">Check</button><button data-p="ai" title="Claude reviews the essay like a photobook editor">AI editor</button><button data-p="pairs" class="on">Pairs</button><button data-p="bench" title="Photos from your selection that weren't chosen">Bench</button><button data-p="fill">Fill the gap</button><button data-p="replace" hidden>Replace</button><button data-p="export" title="The photos in order as 01_title.jpg, in a new folder">JPG folder</button><button data-p="book" title="A print-ready book or zine PDF">Book / zine PDF</button><button data-p="contact" title="A PDF contact sheet with numbers and titles">Contact sheet PDF</button><button data-p="publish" title="Publish to your WordPress website (as a draft)">Website draft</button><button data-p="single" title="Add one photo to the Single frames page on your website">Single frame</button><button data-p="brief" hidden>Brief</button></div></div>
         <div id="esPanelBody" class="small"></div>
       </div>
      </div>
@@ -1092,6 +1104,7 @@ body.nopub #lbPublish, body.nopub #esPanelTabs [data-p="publish"], body.nopub .p
         <span id="zLabel">Fit</span>
         <button id="zBW" title="Preview in black and white (V). Only changes what you see here, not the grade.">B&amp;W</button>
         <button id="gTag" title="Tags on this photo (K). With photos ticked, tags all the ticked ones.">🏷 Tag</button>
+        <button id="gSingle" class="pubOnly" title="Add this photo to the Single frames page on your website, with a caption">Single frame…</button>
       </div>
       <div id="badge" hidden></div>
       <div id="busy"></div>
@@ -1238,6 +1251,11 @@ body.nopub #lbPublish, body.nopub #esPanelTabs [data-p="publish"], body.nopub .p
   </div>
   </aside>
 </main>
+<div id="sfBox" hidden><div class="box">
+  <h3>Add to Single frames</h3>
+  <div id="sfBody"></div>
+  <div class="row" style="justify-content:flex-end;margin-top:14px"><button id="sfClose" style="flex:0 0 auto">Cancel</button><button id="sfGo" class="primary" style="flex:0 0 auto">Add to my website…</button></div>
+</div></div>
 <div id="tagBox" hidden><div class="box">
   <h3>Tags</h3>
   <div id="tgFrom" class="small"></div>
@@ -2722,7 +2740,7 @@ function lbClearSel() {
 }
 function lbCount() {
   const k = L.sel.size, g = lbGradeTargets();
-  $("lbAddEssay").hidden = !k; $("lbTag").hidden = !k;
+  $("lbAddEssay").hidden = !k; $("lbTag").hidden = !k; $("lbSingle").hidden = k !== 1;
   $("lbGrade").hidden = !g.rs.length;
   $("lbGrade").textContent = g.what === "selected" ? `Grade selected (${g.rs.length})` :
     g.what === "todo" ? `Grade picks (${g.rs.length} to do)` : `Grade picks (all ${g.rs.length} done)`;
@@ -3421,7 +3439,7 @@ function lbCloseViewer() {
 $("brVClose").onclick = lbCloseViewer;
 
 document.addEventListener("keydown", (e) => {
-  if ($("libView").hidden || typing(e) || !$("setBox").hidden || !$("keysBox").hidden || !$("briefBox").hidden || !$("addEsBox").hidden || !$("tagBox").hidden) return;
+  if ($("libView").hidden || typing(e) || !$("setBox").hidden || !$("keysBox").hidden || !$("briefBox").hidden || !$("addEsBox").hidden || !$("tagBox").hidden || !$("sfBox").hidden) return;
   const k = e.key, inView = L.view != null;
   if ((e.metaKey || e.ctrlKey) && k.toLowerCase() === "a" && !inView) { e.preventDefault(); return $("lbAll").click(); }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -4529,7 +4547,7 @@ $("cuCmpBtn").onclick = () => cuCompare();
 $("cuNextBtn").onclick = () => cuNext(1);
 
 document.addEventListener("keydown", (e) => {
-  if ($("cullView").hidden || $("cuRun").hidden || typing(e) || e.metaKey || e.ctrlKey || !$("tagBox").hidden) return;
+  if ($("cullView").hidden || $("cuRun").hidden || typing(e) || e.metaKey || e.ctrlKey || !$("tagBox").hidden || !$("sfBox").hidden) return;
   const k = e.key, g = cuGroup();
   if (CMP.on) {
     const id = CMP.ids[CMP.act], i = g ? g.ids.indexOf(id) : -1;
@@ -4687,7 +4705,7 @@ let gzPointer = null;
 $("stage").addEventListener("mousemove", (e) => { const r = $("stage").getBoundingClientRect(); gzPointer = [e.clientX - r.left, e.clientY - r.top]; });
 $("stage").addEventListener("mouseleave", () => { gzPointer = null; });
 document.addEventListener("keydown", (e) => {
-  if ($("gradeView").hidden || CR.on || typing(e) || e.metaKey || e.ctrlKey || !S.current || !$("tagBox").hidden) return;
+  if ($("gradeView").hidden || CR.on || typing(e) || e.metaKey || e.ctrlKey || !S.current || !$("tagBox").hidden || !$("sfBox").hidden) return;
   const k = e.key, p = gzPointer || [];
   if (k === "+" || k === "=") { e.preventDefault(); zoomTo(GZ.scale * 1.4, ...p); }
   else if (k === "-" || k === "_") { e.preventDefault(); zoomTo(GZ.scale / 1.4, ...p); }
@@ -4737,6 +4755,13 @@ async function gradeTag() {
   await tagOpen(ids, names.length > 1 ? `${ids.length} ticked photos` : S.current, () => gradeTagLabel());
   if (ids.length < names.length) $("tgMsg").textContent = `${names.length - ids.length} ticked photo(s) aren't in the Library yet and were left out.`;
 }
+$("gSingle").onclick = async (e) => {
+  e.currentTarget.blur(); if (!S.current) return;
+  const id = await gradePid(S.current);
+  if (!id) return status("This photo isn't in the Library yet. Scan its folder first.", true);
+  try { await saveGradeNow(); } catch (err) {}
+  sfOpen(id);
+};
 $("gTag").onclick = (e) => { e.currentTarget.blur(); gradeTag(); };
 function gradeBW(on) {                       // a viewing aid only: nothing is saved or exported
   const st = $("stage"), v = typeof on === "boolean" ? on : st.style.getPropertyValue("--bw") !== "1";
@@ -5208,7 +5233,7 @@ $("esGrip").addEventListener("pointerdown", (e) => {
 });
 $("esGrip").addEventListener("dblclick", () => esPanelHeight(ES_PANEL_DEFAULT));
 // The bottom panel in three groups: Arrange (pairs, bench, fill the gap) · Brief · Output (export, book, contact sheet, publish).
-const ES_GROUPS = { arrange: ["check", "ai", "pairs", "bench", "fill", "replace"], output: ["export", "book", "contact", "publish"] };
+const ES_GROUPS = { arrange: ["check", "ai", "pairs", "bench", "fill", "replace"], output: ["export", "book", "contact", "publish", "single"] };
 const esGroupOf = (p) => Object.keys(ES_GROUPS).find(g => ES_GROUPS[g].includes(p)) || "arrange";
 ES.lastIn = { arrange: "check", output: "export" };
 document.querySelectorAll("#esPanelTabs button").forEach(b => b.onclick = () => esPanel(b.dataset.p));
@@ -5307,6 +5332,10 @@ async function esPanel(which) {
       esBookPanel(P);
     } else if (which === "publish") {
       await esPublishPanel(P);
+    } else if (which === "single") {
+      P.innerHTML = `<div class="esExp"><div>Click a photo to add it to the Single frames page on your website, with a caption. You confirm before anything is sent.</div>
+        <div class="sfPick">${ES.photos.map((p, k) => `<button data-id="${p.id}" title="#${k + 1} ${esc(p.title || p.name)}">${thumb(p.id)}</button>`).join("")}</div></div>`;
+      P.querySelectorAll(".sfPick button").forEach(b => b.onclick = () => { const p = ES.photos.find(x => x.id === +b.dataset.id); sfOpen(p.id, p.title || ""); });
     } else if (which === "contact") {
       P.innerHTML = `<div class="esExp"><div>A PDF contact sheet: every photo with its number and title, 12 to a page. Good for checking the sequence on paper or sharing a draft. Works with the drives unplugged.</div>
         <div class="esRow"><button id="esPdfGo" class="primary">Make contact sheet PDF</button></div><div id="esPdfMsg" class="small"></div></div>`;
@@ -5550,6 +5579,71 @@ async function esBookJob(P) {
   P.querySelectorAll("[data-show]").forEach(b => b.onclick = () => api("/api/essays/reveal", esJSON({ path: ES.bookFiles[+b.dataset.show] })));
   if (!j.finished) setTimeout(() => esBookJob(P), 1500);
 }
+// Single frame: one photo onto the live Single frames page of the website, with its caption.
+const SF = { id: null, job: null };
+$("lbSingle").onclick = () => { const r = L.photos.find(x => L.sel.has(x.id)); if (r) sfOpen(r.id); };
+$("sfClose").onclick = sfClose;
+$("sfBox").onclick = (e) => { if (e.target.id === "sfBox") sfClose(); };
+document.addEventListener("keydown", (e) => { if (!$("sfBox").hidden && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); sfClose(); } }, true);
+function sfClose() { $("sfBox").hidden = true; SF.id = null; }
+async function sfOpen(id, caption = "") {
+  SF.id = id; $("sfBox").hidden = false; $("sfGo").hidden = true; $("sfClose").textContent = "Cancel";
+  if (SF.job) return sfJob();                              // one is still being added: show that
+  const B = $("sfBody"); B.textContent = "Checking your website…";
+  let d;
+  try {
+    const st = await (await api("/api/publish/settings")).json();
+    if (!st.site || !st.has_password) throw new Error("Connect your WordPress website first.");
+    d = await (await api("/api/publish/single/" + id)).json();
+  } catch (e) {
+    if (SF.id !== id) return;
+    B.innerHTML = `<div class="warn">${esc(e.message)}</div><div class="esRow" style="margin-top:10px"><button id="sfSet">Website settings</button></div>`;
+    $("sfSet").onclick = () => { sfClose(); openSettings("setPub"); }; return;
+  }
+  if (SF.id !== id) return;                                // closed, or another photo opened, meanwhile
+  const p = d.photo, n = d.page.count;
+  const warn = [
+    !p.online ? `Plug in ${esc(p.drive || "the drive with this photo")} first.` : "",
+    d.already ? "This photo looks like it's already on the page. Adding it again would show it twice." : "",
+    p.stale ? "You changed the grade after exporting. Your website would get the exported version: export again first if you want the latest." : ""].filter(Boolean);
+  B.innerHTML = `<img class="pic" src="/api/essays/thumb/${id}?v=${PICV}" alt="">
+    <div class="small" style="text-align:center">${esc(p.stem)}${p.kind === "raw" ? " · not exported yet, so it's developed now with your grade (or your default look)" : ""}</div>
+    ${warn.map(w => `<div class="warn small">${w}</div>`).join("")}
+    <label class="f" for="sfCap">Caption (shown under the photo; can be empty)</label><input type="text" id="sfCap" maxlength="200" value="${esc(caption)}" placeholder="e.g. run rain run">
+    <label class="f" for="sfAlt">Description for blind visitors and Google (optional; the caption is used if empty)</label><input type="text" id="sfAlt" maxlength="250" placeholder="e.g. A person in black running through heavy rain">
+    <div class="esRow" style="margin-top:12px">Place it <select id="sfPos"><option value="end">last (#${String(n + 1).padStart(2, "0")})</option><option value="start">first (#01)</option></select>
+      <label title="Your photos record where you stood. This removes it from the uploaded copy."><input type="checkbox" id="sfGps" checked> Remove GPS location</label></div>
+    <div class="small">The page has ${n} photo${n === 1 ? "" : "s"} now. The date and time come from the photo.</div>`;
+  $("sfPos").value = localStorage.getItem("sfPos") || "end"; $("sfPos").onchange = () => localStorage.setItem("sfPos", $("sfPos").value);
+  $("sfGo").hidden = !p.online; $("sfGo").disabled = false; $("sfCap").focus();
+  $("sfGo").onclick = async () => {
+    const body = { photo_id: id, caption: $("sfCap").value.trim(), alt: $("sfAlt").value.trim(), position: $("sfPos").value, strip_gps: $("sfGps").checked };
+    if (!confirm(`Add this photo to your live Single frames page?\n\n• Photo: ${p.stem}\n• Caption: ${body.caption || "(none)"}\n• Place: ${body.position === "start" ? "first" : "last"}\n\n` +
+      `Visitors can see it straight away. The photos and text already on the page stay as they are.` + (d.already ? "\n\nThis photo looks like it's already on the page." : ""))) return;
+    $("sfGo").disabled = true;
+    try { SF.job = (await (await api("/api/publish/single", esJSON(body))).json()).job; sfJob(); }
+    catch (e) { $("sfGo").disabled = false; B.insertAdjacentHTML("beforeend", `<div class="warn small">${esc(e.message)}</div>`); }
+  };
+}
+async function sfJob() {
+  const id = SF.job; if (!id) return;
+  let j; try { j = await (await api("/api/jobs/" + id)).json(); } catch (e) { SF.job = null; $("sfBody").innerHTML = `<div class="warn">${esc(e.message)}</div>`; return; }
+  if (SF.job !== id) return;
+  $("sfGo").hidden = true; $("sfClose").textContent = "Close";
+  if (!j.finished) {
+    $("sfBody").innerHTML = `<div>${esc(j.current ? j.current[0].toUpperCase() + j.current.slice(1) : "Starting")}…</div><progress max="${j.total || 1}" value="${j.done}" style="width:100%"></progress>
+      <div class="small">You can close this box; it carries on.</div>`;
+    clearTimeout(SF.t); SF.t = setTimeout(sfJob, 700); return;
+  }
+  if ($("sfBox").hidden) { SF.job = null; if (j.error) status("Single frame: " + j.error, true); return; }
+  SF.job = null;
+  if (j.error) $("sfBody").innerHTML = `<div class="warn">Stopped: ${esc(j.error)}</div>${j.note ? `<div class="small">${esc(j.note)}</div>` : ""}`;
+  else $("sfBody").innerHTML = `<div>✓ Added. Single frames now has ${j.result.count} photo${j.result.count === 1 ? "" : "s"}.</div>
+    ${j.result.visible ? "" : `<div class="warn small">Your website is still showing its stored copy of the page. In WordPress, hover over the LiteSpeed diamond in the top bar and click Purge All.</div>`}
+    <div class="esRow" style="margin-top:12px"><a href="${esc(j.result.link)}" target="_blank"><button class="primary">See the page</button></a>
+      <a href="${esc(j.result.edit)}" target="_blank"><button>Edit it in WordPress</button></a></div>
+    <div class="small">To change the order or take a photo off, edit the page in WordPress.</div>`;
+}
 // Publish to WordPress. Part 1: connecting (website, username, application password in the Keychain).
 async function esPublishPanel(P) {
   const st = await (await api("/api/publish/settings")).json();
@@ -5695,9 +5789,15 @@ function esPublishSettings(P, st, after = () => esPanel("publish")) {
       WordPress username <input type="text" id="pubUser" value="${esc(st.user || "")}" style="width:150px" autocomplete="off"></div>
     <div class="esRow">Application password <input type="password" id="pubPass" placeholder="${st.has_password ? "saved — leave empty to keep it" : "xxxx xxxx xxxx xxxx xxxx xxxx"}" style="width:260px" autocomplete="off">
       <button id="pubSave" class="primary">Save and test</button>${st.site && st.has_password ? `<button id="pubCancel">Cancel</button>` : ""}</div>
-    <div class="small">Create it in WordPress: Users → Profile → Application Passwords, name it “Pyro Lab”, copy it here.
+    <div class="esRow"><button id="pubMake" title="Opens your WordPress profile in the browser">Create one in WordPress…</button></div>
+    <div class="small">Create it in WordPress: Users → Profile → Application Passwords, name it “Pyro Lab”, copy it here. It has 24 letters and numbers.
       It's kept in your Mac's Keychain, and you can revoke it in WordPress any time. Your normal WordPress password is never used.</div>
     <div id="pubMsg" class="small"></div></div>`;
+  $("pubMake").onclick = () => {
+    const site = $("pubSite").value.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    if (!site) return $("pubMsg").textContent = "Enter your website address first.";
+    window.open(`https://${site}/wp-admin/profile.php#application-passwords-section`, "_blank");
+  };
   $("pubSave").onclick = async () => {
     $("pubMsg").textContent = "Saving and checking…";
     try {

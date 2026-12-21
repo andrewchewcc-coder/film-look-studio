@@ -70,6 +70,13 @@ print(len(ids), eid, folder)
 def app(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("e2e")
     env = {**os.environ, "FILMLOOK_LIBRARY": str(tmp / "library"), "PLAYWRIGHT_BROWSERS_PATH": str(BROWSERS)}
+    fake = tmp / "bin" / "security"                       # a pretend Keychain: the real one is never read or changed
+    fake.parent.mkdir()
+    fake.write_text("#!/bin/sh\necho abcdefghijklmnopqrstuvwx\n")
+    fake.chmod(0o755)
+    env["PATH"] = f"{fake.parent}:{env['PATH']}"
+    (tmp / "volumes").mkdir()                             # a real memory card in this Mac is never looked at
+    env["FILMLOOK_VOLUMES"] = str(tmp / "volumes")
     shoot = tmp / "photos" / "2025 05 04 Test shoot"
     out = subprocess.run([sys.executable, "-c", SETUP, str(shoot)], env=env, cwd=ROOT, capture_output=True, text=True,
                          timeout=300)
@@ -85,7 +92,7 @@ def app(tmp_path_factory):
             break
         except OSError:
             time.sleep(0.25)
-    yield {"url": url, "photos": n, "essay": eid, "folder": folder, "env": env,
+    yield {"url": url, "photos": n, "essay": eid, "folder": folder, "env": env, "library": tmp / "library",
            "card": str(tmp / "CARD"), "dest": str(tmp / "DEST")}
     server.terminate()
     server.wait(10)
@@ -268,3 +275,71 @@ def test_click_through_every_tab(app):
         browser.close()
     assert not bad, "Server said Not Found / error for: " + "; ".join(sorted(set(bad))[:10])
     assert not errors, "The page hit a script error: " + "; ".join(errors[:5])
+
+
+def test_single_frame_from_library_grade_and_essays(app):
+    """Add a photo to the Single frames page of a pretend website (tests/fake_wp.py), by clicking."""
+    from playwright.sync_api import sync_playwright
+    sys.path.insert(0, str(Path(__file__).parent))
+    from fake_wp import FakeWP
+    from filmlook.publish import page_images
+    os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(BROWSERS)
+    wp = FakeWP()
+    (app["library"] / "publish.json").write_text(json.dumps({"site": wp.url, "user": "andrew"}))
+    errors, asked = [], []
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1400, "height": 900})
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.on("dialog", lambda d: (asked.append(d.message), d.accept()))
+            page.goto(app["url"])
+            page.wait_for_timeout(2000)
+            page.get_by_role("button", name="Library", exact=True).first.click()
+            page.evaluate("""async () => { $("lbMode").value = ""; $("libq").value = ""; await runSearch(); lbClearSel(); }""")
+            assert not page.is_visible("#lbSingle")                       # only with exactly one photo selected
+            page.evaluate("lbSelect(0, {})")
+            page.click("#lbSingle")
+            page.wait_for_selector("#sfCap")
+            page.fill("#sfCap", "run rain run")
+            if os.environ.get("FLS_SHOT"):
+                page.wait_for_timeout(500)
+                page.screenshot(path=os.environ["FLS_SHOT"])
+            assert not wp.media                                           # nothing sent before confirming
+            page.click("#sfGo")
+            page.wait_for_selector("#sfBody >> text=Added. Single frames now has 4 photos", timeout=60000)
+            assert "live Single frames page" in asked[0] and "run rain run" in asked[0]
+            assert wp.media[2000]["caption"] == "run rain run" and page_images(wp.raw) == [42, 50, 43, 2000]
+            assert wp.media[2000]["bytes"][:2] == b"\xff\xd8"
+            page.click("#sfClose")
+            page.click("#lbSingle")                                       # the same photo again: warned
+            page.wait_for_selector("#sfBody >> text=already on the page")
+            page.keyboard.press("Escape")
+            assert page.is_hidden("#sfBox")
+            # Essays → Output → Single frame, placed first
+            page.evaluate(f"async () => {{ setTab('essay'); await esLoad({app['essay']}); await esPanel('single'); }}")
+            page.click(".sfPick button:nth-child(3)")
+            page.wait_for_selector("#sfCap")
+            page.select_option("#sfPos", "start")
+            page.click("#sfGo")
+            page.wait_for_selector("#sfBody >> text=now has 5 photos", timeout=60000)
+            assert page_images(wp.raw) == [2001, 42, 50, 43, 2000]
+            page.click("#sfClose")
+            # Grade: the button opens the same box
+            page.get_by_role("button", name="Grade", exact=True).first.click()
+            page.wait_for_timeout(2500)
+            page.click("#gSingle")
+            page.wait_for_selector("#sfCap")
+            # WordPress refuses the login: said plainly, and nothing changes
+            page.click("#sfClose")
+            wp.reject = True
+            page.click("#gSingle")
+            page.wait_for_selector("#sfBody >> text=didn't accept")
+            page.click("#sfSet")
+            page.wait_for_timeout(1500)
+            assert page.is_hidden("#sfBox") and len(wp.media) == 2
+            browser.close()
+    finally:
+        wp.close()
+        (app["library"] / "publish.json").unlink()
+    assert not errors, errors[:5]

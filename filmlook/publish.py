@@ -4,11 +4,15 @@ The app talks to WordPress itself through its REST API, signing in with an Appli
 Password (WordPress → Users → Profile → Application Passwords). The site address and
 username are kept in the library folder; the application password only in the macOS Keychain.
 
-Nothing on the website is ever edited or deleted: the app only adds media and new *draft*
-posts, which you review and publish in WordPress yourself.
+The app only adds media and new *draft* posts, which you review and publish in WordPress
+yourself. The one exception, chosen by Andrew on 21 Dec 2026: "Single frame" adds a photo to
+the gallery on the live Single frames page, after a confirmation. It inserts one image block
+and leaves every other character of the page as it was; nothing is ever removed.
 """
 import base64
+import html
 import json
+import re
 import subprocess
 import urllib.error
 import urllib.parse
@@ -175,7 +179,6 @@ def _block_id(n=8):
 
 
 def _paragraphs(text):
-    import html
     out = []
     for p in (text or "").split("\n\n"):
         p = p.strip()
@@ -231,14 +234,15 @@ def prepare_image(con, item, recipe, edge, strip_gps, dst):
     return dst
 
 
-def upload_media(path, title, alt, s=None, password=None):
-    """Upload one JPEG to the Media Library; returns {"id", "url", "thumb"}."""
+def upload_media(path, title, alt, s=None, password=None, caption=None):
+    """Upload one JPEG to the Media Library; returns {"id", "url", "thumb"}. A caption (if given)
+    is the Media Library caption, which the theme prints under the photo."""
     import urllib.parse as up
     data = Path(path).read_bytes()
     name = up.quote(Path(path).name)
     m = _request("POST", "wp/v2/media", s, password, raw=data,
                  headers={"Content-Type": "image/jpeg", "Content-Disposition": f'attachment; filename="{name}"'})
-    _request("POST", f"wp/v2/media/{m['id']}", s, password, data={"title": title, "alt_text": alt})
+    _request("POST", f"wp/v2/media/{m['id']}", s, password, data={"title": title, "alt_text": alt, **({"caption": caption} if caption else {})})
     md = m.get("media_details") or {}
     sizes = md.get("sizes") or {}
     thumb = (sizes.get("large") or sizes.get("medium_large") or {}).get("source_url") or m["source_url"]
@@ -320,10 +324,143 @@ def upload_essay(con, essay_id, job=None, cancelled=lambda: False, poll=3.0):
     return {"post_id": post["id"], "edit": edit, "preview": preview}
 
 
+# --- Single frames: one photo onto the live page ------------------------------------------------
+# The theme's Single frames page (a WordPress PAGE, slug "single-frames") shows every image in the
+# page's own gallery block, in that order, with the Media Library caption under it.
+
+SINGLE_SLUG = "single-frames"
+_GALLERY = re.compile(r"<!-- wp:gallery(?:\s+\{.*?\})?\s+-->.*?<!-- /wp:gallery -->", re.S)
+_IMAGE_END = "<!-- /wp:image -->"
+
+
+def single_page(s=None):
+    """The Single frames page as WordPress stores it: {"id", "title", "link", "raw", "count"}."""
+    r = _request("GET", "wp/v2/pages", s, query={"slug": SINGLE_SLUG, "context": "edit", "status": "publish"})
+    if not r:
+        raise WPError("Couldn't find a published page called “Single frames” on your website.")
+    p = r[0]
+    raw = (p.get("content") or {}).get("raw")
+    if raw is None:
+        raise WPError("This WordPress account isn't allowed to edit pages. Use an Administrator or Editor account.")
+    return {"id": p["id"], "title": (p.get("title") or {}).get("raw") or "Single frames", "link": p.get("link", ""),
+            "raw": raw, "count": len(page_images(raw))}
+
+
+def page_images(raw):
+    """Media ids of the photos on the page, in order."""
+    return list(dict.fromkeys(int(x) for x in re.findall(r"\bwp-image-(\d+)", raw)))
+
+
+def on_page(raw, stem):
+    """Is a photo with this file name already on the page (WordPress may add -1, -scaled, -1024x683)?"""
+    from .library.essay_out import safe_name
+    name = re.escape(safe_name(stem).replace(" ", "-"))
+    return re.search(rf"/(?:\d+_)?{name}(?:[-_.][^/\"]*)?\.jpe?g", raw, re.I) is not None
+
+
+def add_to_gallery(raw, media, position="end"):
+    """The page's content with one image block added to its gallery. Everything already there stays
+    exactly as it was. Raises WPError if the gallery isn't one we can safely add to."""
+    found = list(_GALLERY.finditer(raw))
+    if not found:
+        raise WPError("Your Single frames page has no Gallery block to add the photo to.")
+    g = found[0] if position == "start" else found[-1]
+    seg = g.group(0)
+    fig = re.search(r"-->\s*<figure\b[^>]*wp-block-gallery[^>]*>", seg)
+    if not fig or ("<img" in seg and _IMAGE_END not in seg):
+        raise WPError("The gallery on your Single frames page is in an older format the app can't add to safely. "
+                      "Open the page in WordPress, click the gallery, and choose the option to update or convert it.")
+    at = fig.end() if position == "start" or _IMAGE_END not in seg else seg.rindex(_IMAGE_END) + len(_IMAGE_END)
+    mid = int(media["id"])
+    block = (f'<!-- wp:image {{"id":{mid},"sizeSlug":"large","linkDestination":"none"}} -->\n'
+             f'<figure class="wp-block-image size-large"><img src="{html.escape(media["thumb"] or media["url"])}" '
+             f'alt="{html.escape(media.get("alt") or "")}" class="wp-image-{mid}"/></figure>\n{_IMAGE_END}')
+    at += g.start()
+    before, after = raw[:at], raw[at:]
+    return before + ("\n\n" if before.endswith(_IMAGE_END) else "") + block + \
+        ("\n\n" if after.lstrip().startswith("<!-- wp:image") else "") + after
+
+
+def _keep_copy(page):
+    """The page's content before we change it, in the library folder (WordPress keeps revisions too)."""
+    from datetime import datetime
+    d = LIBRARY_DIR / "website-backups"
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / f"single-frames {datetime.now():%Y-%m-%d %H%M%S}.html"
+    f.write_text(page["raw"])
+    return f
+
+
+def _visible(link, url):
+    """Does the public page show the photo yet? (A cache on the site may still serve the old page.)"""
+    import time
+    name = Path(urllib.parse.urlparse(url).path).stem
+    for k in range(2):
+        try:
+            req = urllib.request.Request(link, headers={"User-Agent": "PyroLab/0.1"})
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+                if name in r.read().decode(errors="replace"):
+                    return True
+        except (OSError, ValueError):
+            pass
+        if k == 0:
+            time.sleep(2)
+    return False
+
+
+def single_item(con, photo_id):
+    from .library import essay_out
+    items = essay_out.plan_photos(con, [(photo_id, "")])
+    if not items:
+        raise WPError("That photo isn't in your library any more.")
+    return items[0]
+
+
+def upload_single(con, photo_id, caption="", alt="", position="end", size=2048, strip_gps=True, job=None,
+                  cancelled=lambda: False):
+    """Upload one photo and add it to the live Single frames page. Returns {"media_id", "link", "edit", "visible"}."""
+    import tempfile
+    from . import appsettings, recipes
+    from .library.essay_out import safe_name
+    job = job if job is not None else {}
+    job.update(total=4, done=0, current="checking your Single frames page")
+    s = load_settings()
+    it = single_item(con, photo_id)
+    if not it["online"]:
+        raise WPError(f"Plug in {it['drive'] or 'the drive with this photo'} first.")
+    page = single_page(s)
+    add_to_gallery(page["raw"], {"id": 0, "url": "", "thumb": ""}, position)       # can we? before uploading anything
+    caption, alt = (caption or "").strip(), (alt or "").strip()
+    with tempfile.TemporaryDirectory() as tmp:
+        job.update(done=1, current="preparing the photo")
+        dst = Path(tmp) / (safe_name(it["stem"]).replace(" ", "-") + ".jpg")        # the theme reads the date from this name
+        prepare_image(con, it, recipes.load_look(appsettings.load()["default_look"]), int(size), strip_gps, dst)
+        if cancelled():
+            return None
+        job.update(done=2, current="uploading the photo")
+        m = upload_media(dst, it["stem"], alt or caption, s, caption=caption)
+    job["uploaded"] = [m["id"]]
+    if cancelled():
+        job["note"] = "The photo is in your Media Library, but wasn't added to the page."
+        return None
+    job.update(done=3, current="adding it to the page")
+    page = single_page(s)                                   # again: you may have edited it meanwhile
+    new = add_to_gallery(page["raw"], m, position)
+    _keep_copy(page)
+    _request("POST", f"wp/v2/pages/{page['id']}", s, data={"content": new})
+    job["changed"] = True
+    want, have = page_images(new), page_images(single_page(s)["raw"])
+    if have != want:
+        raise WPError("The page was saved, but WordPress changed the gallery on the way. Please check the page.")
+    job.update(done=4, current="")
+    return {"media_id": m["id"], "link": page["link"], "count": len(have), "visible": _visible(page["link"], m["url"]),
+            "edit": f"{s['site']}/wp-admin/post.php?post={page['id']}&action=edit"}
+
+
 # --- Andrew Chew Folio theme (from Nov 2026) ------------------------------------------------------
 # The theme lays out a story's photos itself, whatever gallery block the post uses: rows of
 # 1, 2, 2, 1, 3 photos over and over (one left over joins the row before, up to 3), each
-# captioned "01 / 12" and the time it was taken; all the text paragraphs sit above the photos.
+# captioned "01 / 12" and the date it was taken (his caption first, if any); all the text paragraphs sit above the photos.
 # Learnt from his live posts (Nov 2026); used only for the app's local preview.
 
 STORY_ROWS = (1, 2, 2, 1, 3)

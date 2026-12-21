@@ -1249,7 +1249,10 @@ def publish_save(body: PublishSettingsIn):
         st = publish.save_settings(body.site, body.user, body.password)
         return {"site": st["site"], "user": st["user"], **publish.test_connection(st)}
     except (ValueError, RuntimeError, publish.WPError) as e:
-        raise HTTPException(400, str(e))
+        n = len("".join((body.password or "").split()))
+        hint = (f" What you pasted has {n} characters; a WordPress application password has 24. It isn't your normal "
+                "login password: create one with the button below.") if n and n != 24 else ""
+        raise HTTPException(400, str(e) + hint)
 
 
 @app.post("/api/publish/test")
@@ -1295,7 +1298,7 @@ def essay_publish_save(eid: int, body: PublishDetailsIn):
 def essay_publish_preview(eid: int):
     """A local preview of the post as your website's theme (Andrew Chew Folio) shows a story:
     section, big title, date + frames, all the text, then the photos in rows of 1, 2, 2, 1, 3
-    captioned "01 / 12" and the time taken; and its card on the section page. Uses the theme's
+    captioned "01 / 12" and the date taken; and its card on the section page. Uses the theme's
     own stylesheet from your site, so it follows later tweaks to the design."""
     import html as H
     from datetime import datetime
@@ -1338,9 +1341,10 @@ def essay_publish_preview(eid: int):
             pid, r = it["photo_id"], ratio(it["photo_id"])
             rs.append(r)
             t = times.get(pid)
-            hm = datetime.fromisoformat(t[:19]).strftime("%H:%M") if t else ""
+            d = datetime.fromisoformat(t[:19]) if t else None         # as the theme: "caption · 1 Dec 2026"
+            cap = " · ".join(x for x in (it["title"], f"{d.day} {d:%b %Y}" if d else "") if x)
             figs.append(f'<figure class="ac-fig" style="flex:{r:.4f} 1 0%"><img src="/api/essays/{eid}/slide/{pid}" alt="{H.escape(it["title"] or "")}" loading="lazy">'
-                        f'<figcaption class="ac-mono"><span>{k:02d} / {n:02d}</span><span>{hm}</span></figcaption></figure>')
+                        f'<figcaption class="ac-mono"><span>{k:02d} / {n:02d}</span><span>{H.escape(cap)}</span></figcaption></figure>')
         portrait = " is-portrait" if rs and all(r < 1 for r in rs) else ""
         rows.append(f'<div class="ac-row{portrait}">{"".join(figs)}</div>')
     cover = pub.get("cover") or (ids[0] if ids else None)
@@ -1391,6 +1395,60 @@ def essay_upload(eid: int):
             if job["uploaded"]:
                 job["note"] = (f"{len(job['uploaded'])} photo(s) had already been uploaded to your Media Library; "
                                "no post was created. You can delete them in WordPress → Media, or just try again.")
+        job["current"] = ""
+        job["finished"] = True
+
+    threading.Thread(target=work, daemon=True).start()
+    return {"job": job_id}
+
+
+@app.get("/api/publish/single/{pid}")
+def publish_single_info(pid: int):
+    """What the Single frame box shows: the photo, and the live page it would join."""
+    from . import publish
+    try:
+        it = publish.single_item(_lib().con(), pid)
+        page = publish.single_page()
+    except publish.WPError as e:
+        raise HTTPException(400, str(e))
+    return {"photo": {k: it[k] for k in ("photo_id", "stem", "kind", "stale", "online", "drive")},
+            "page": {"title": page["title"], "link": page["link"], "count": page["count"]},
+            "already": publish.on_page(page["raw"], it["stem"])}
+
+
+class SingleIn(BaseModel):
+    photo_id: int
+    caption: str = ""
+    alt: str = ""
+    position: str = "end"
+    size: int = 2048
+    strip_gps: bool = True
+
+
+@app.post("/api/publish/single")
+def publish_single(body: SingleIn):
+    """Add one photo to the live Single frames page (background job). The page's other content stays as it is."""
+    from . import publish
+    if body.position not in ("start", "end") or body.size not in (1600, 2048, 2560):
+        raise HTTPException(400, "Unknown position or size.")
+    if any(j.get("kind") == "single" and not j["finished"] for j in jobs.values()):
+        raise HTTPException(409, "Another photo is still being added. Wait for it to finish.")
+    job_id = uuid.uuid4().hex[:8]
+    job = jobs[job_id] = {"kind": "single", "label": "Adding a photo to Single frames", "total": 4, "done": 0,
+                          "current": "", "uploaded": [], "result": None, "error": None, "note": None,
+                          "finished": False, "cancel": False, "changed": False}
+
+    def work():
+        try:
+            job["result"] = publish.upload_single(_lib().con(), body.photo_id, body.caption, body.alt, body.position,
+                                                  body.size, body.strip_gps, job=job, cancelled=lambda: job["cancel"])
+        except Exception as e:
+            job["error"] = str(e)
+            if job["changed"]:
+                job["note"] = "The page may have been changed: open it to check before trying again."
+            elif job["uploaded"]:
+                job["note"] = ("The photo is in your Media Library, but wasn't confirmed as added to the page. Look at the page "
+                               "before trying again, so it isn't added twice.")
         job["current"] = ""
         job["finished"] = True
 

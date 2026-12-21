@@ -37,13 +37,16 @@ def file_name(index, count, title, stem):
 
 def plan(con, essay_id):
     """One entry per photo in order: where its full-size source is and whether it's online."""
+    return plan_photos(con, [(it["photo_id"], it["title"]) for it in essay.items(con, essay_id)])
+
+
+def plan_photos(con, photos):
+    """The same for any photos: [(photo id, title)]."""
     from .search import _STALE
     mounts = drives.online_mounts(con)
     names = {r["id"]: r["name"] for r in con.execute("SELECT id, name FROM drives")}
-    items = essay.items(con, essay_id)
     out = []
-    for n, it in enumerate(items, 1):
-        pid = it["photo_id"]
+    for n, (pid, title) in enumerate(photos, 1):
         prim = con.execute("""SELECT f.drive_id, f.rel_path, f.missing FROM photos p
                               JOIN files f ON f.id = p.primary_file_id WHERE p.id=?""", (pid,)).fetchone()
         exp = con.execute("""SELECT drive_id, rel_path FROM files WHERE photo_id=? AND role='export'
@@ -52,12 +55,12 @@ def plan(con, essay_id):
         kind = "graded" if exp else "raw"
         mount = mounts.get(use["drive_id"]) if use else None
         stale = bool(exp) and con.execute(f"SELECT 1 FROM photos p WHERE p.id=? AND {_STALE}", (pid,)).fetchone() is not None
-        out.append({"pos": n, "photo_id": pid, "title": it["title"] or "", "kind": kind, "stale": stale,
+        out.append({"pos": n, "photo_id": pid, "title": title or "", "kind": kind, "stale": stale,
                     "stem": Path(prim["rel_path"]).stem if prim else str(pid),
                     "src": str(Path(mount) / use["rel_path"]) if mount else None,
                     "drive": names.get(use["drive_id"]) if use else None,
                     "online": bool(mount) and not (use is prim and prim["missing"]),
-                    "file": file_name(n, len(items), it["title"], Path(prim["rel_path"]).stem if prim else str(pid))})
+                    "file": file_name(n, len(photos), title, Path(prim["rel_path"]).stem if prim else str(pid))})
     return out
 
 

@@ -1,6 +1,6 @@
 # Pyro Lab (formerly Film Look Studio)
 
-Version in `filmlook/__init__.py` (`__version__`, now 0.1.7; shown in ⚙ Settings and About). Bump it for each
+Version in `filmlook/__init__.py` (`__version__`, now 0.1.8; shown in ⚙ Settings and About). Bump it for each
 release to friends. The Python package stays `filmlook`; the bundle id stays com.andrewchew.filmlookstudio (keeps
 WKWebView prefs and macOS permissions). Keychain service names are still "Film Look Studio – …" (internal).
 
@@ -127,7 +127,14 @@ full-resolution JPGs. Owner: Andrew (street photographer, Leica Q3 43, macOS).
   preview, Upload as draft = web JPGs (GPS stripped) to the Media Library + a DRAFT post copying the
   site's essay layout: Gallery style `carousel` (default; Spectra Image Gallery carousel, `SPECTRA_GALLERY`, from "Fire Dragon
   Festival 2026") or `slideshow` (Spectra container 89% + Visual Portfolio fade slider, `VP_SETTINGS`, from "Bedok Jetty"). Only ever adds
-  media and drafts; never edits or deletes site content.
+  media and drafts; never edits or deletes site content, with one exception Andrew chose (21 Dec 2026):
+- Single frame (`publish.upload_single`, /api/publish/single; box `#sfBox` / `sfOpen(id)` from Library `#lbSingle` (one photo selected),
+  Grade `#gSingle`, Essays → Output → Single frame): one photo + Media Library caption onto the LIVE Single frames page (slug
+  single-frames) after a confirm. `add_to_gallery` splices one wp:image block into the wp:gallery and changes nothing else; refuses
+  galleries it can't add to safely, before uploading. The old page is kept in LIBRARY_DIR/website-backups. File name = photo stem (the
+  theme reads the date from it). The site has LiteSpeed Cache: `visible` False → the box says to Purge All.
+  Tests only ever use tests/fake_wp.py (and a fake `security` for the Keychain in e2e), never the real site.
+- Live theme since Dec 2026: "andrewchew-folio-photobook" 1.1.0, hand-edited so stories show "caption · 1 Dec 2026" (not the time).
 - Website redesign (Nov 2026): his own theme "Andrew Chew Folio" (dark, Archivo/Inter/IBM Plex Mono). Sections = categories Stories (14),
   Archive (15), Lab (16); Single frames is a PAGE (1652) with one gallery, not a category. Old Street works (7) / Eclectic (8) are empty
   and hidden in the Section picker (photo sections first, other non-empty categories under Other; a saved removed one switches to Stories).
