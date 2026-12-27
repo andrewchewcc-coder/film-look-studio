@@ -619,16 +619,16 @@
   .esCover { width: 52px; height: 52px; flex: none; object-fit: cover; border-radius: 4px; background: var(--field); }
   #esMain { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
   #esEmpty { color: var(--muted); margin: 60px auto; }
-  #esWork { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 270px; grid-template-rows: minmax(0, 1fr); min-height: 0; }
+  #esWork { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: minmax(0, 1fr); min-height: 0; }
   #esWork[hidden] { display: none; }
-  #esLeft { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  #esLeft { display: flex; flex-direction: column; min-height: 0; min-width: 0; position: relative; }
   #esInsp { border-left: 1px solid var(--line); overflow-y: auto; padding: 4px 14px 14px; }
-  #esInsp .isec { padding: 10px 0 12px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
-  #esInsp .isec:last-child { border-bottom: 0; }
-  #esInsp h4 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 2px; font-weight: 600; }
+  #esInsp .isec, #esSet .isec { padding: 10px 0 12px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+  #esInsp .isec:last-child, #esSet .isec:last-child { border-bottom: 0; }
+  #esInsp h4, #esSet h4 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 2px; font-weight: 600; }
   #esInsp label { font-size: 12px; color: var(--muted); margin-top: 4px; }
   #esInsp select { background: var(--field); border: 1px solid var(--line); color: var(--text); padding: 5px; border-radius: 6px; font: inherit; font-size: 13px; width: 100%; box-sizing: border-box; }
-  #esInsp .irow { display: flex; gap: 6px; } #esInsp .irow > * { flex: 1; min-width: 0; }
+  #esInsp .irow, #esSet .irow { display: flex; gap: 6px; } #esInsp .irow > *, #esSet .irow > * { flex: 1; min-width: 0; }
   #esInsp #esTitle { width: 100%; box-sizing: border-box; font-size: 15px; padding: 5px 6px; margin-left: -6px; }
   #esInsp .esExp { display: flex; flex-direction: column; gap: 8px; }
   #esInsp .esRow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -637,7 +637,34 @@
   #esTop button { padding: 5px 9px; font-size: 13px; }
   #esMore { position: relative; margin-left: auto; }
   #esMoreMenu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 4px; box-shadow: 0 4px 14px #0003; white-space: nowrap; }
-  #esMoreMenu button { color: #c0392b; border-color: transparent; background: none; }
+  #esMoreMenu button { border-color: transparent; background: none; display: block; width: 100%; text-align: left; }
+  #esMoreMenu #esDelete { color: #c0392b; } #esMoreMenu hr { border: 0; border-top: 1px solid var(--line); margin: 3px 0; }
+  #esSet { position: fixed; z-index: 250; top: 96px; right: 340px; width: 330px; max-height: calc(100vh - 130px); overflow-y: auto; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 10px; padding: 4px 16px 12px; box-shadow: 0 16px 40px #0008; font-size: 13px; }
+  #esSet[hidden], #fnSheet[hidden] { display: none; }
+  #esSet .x, #fnSheet .x { position: absolute; right: 10px; top: 8px; background: none; border: 0; color: var(--muted); font-size: 15px; }
+  #esSet .isec.flash { background: #e0b34a1a; border-radius: 6px; }
+  #fnSheet { position: fixed; inset: 0; z-index: 900; background: #000a; display: flex; align-items: flex-start; justify-content: center; padding: 6vh 24px 24px; }
+  #fnSheet .fnBox { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 30px 80px #000;
+    padding: 18px 22px; width: min(1060px, 100%); max-height: 88vh; overflow-y: auto; }
+  #fnSheet h3 { margin: 0; font-size: 18px; }
+  #fnReady { display: flex; gap: 6px 18px; margin: 12px 0 16px; padding: 9px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; flex-wrap: wrap; }
+  #fnReady span::before { content: "● "; color: #4caf6a; } #fnReady span.w::before { color: #e09a3a; }
+  #fnReady a { color: var(--accent); cursor: pointer; border-bottom: 1px dotted; text-decoration: none; }
+  #fnCards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .fnCard { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px; text-align: left; cursor: pointer; color: var(--text); font: inherit; }
+  .fnCard:hover { border-color: var(--muted); }
+  .fnCard.pick { border-color: var(--accent); box-shadow: 0 0 0 2px #e0b34a55; }
+  .fnCard b { font-size: 14px; } .fnCard .small { color: var(--muted); font-size: 12px; flex: 1; }
+  .fnCard .pv { height: 96px; border-radius: 6px; background: #0b0b0b; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+  .fnCard .pv img { display: block; }
+  .fnStack { position: relative; width: 92px; height: 70px; } .fnStack img { position: absolute; width: 78px; box-shadow: 0 2px 6px #000; }
+  .fnBook { display: flex; gap: 2px; } .fnBook div { width: 50px; height: 66px; background: #eee; display: flex; align-items: center; justify-content: center; } .fnBook img { max-width: 42px; max-height: 56px; }
+  .fnCS { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; padding: 7px; background: #eee; width: 116px; } .fnCS img { width: 100%; aspect-ratio: 3/2; object-fit: cover; }
+  .fnSite { width: 124px; background: #121212; padding: 7px; color: #ddd; font: 600 8px/1.2 Archivo, sans-serif; letter-spacing: .06em; } .fnSite img { width: 100%; margin-top: 5px; }
+  .fnSF { display: flex; gap: 4px; padding: 8px; background: #121212; } .fnSF img { width: 34px; height: 34px; object-fit: contain; background: #000; }
+  #fnBody { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+  #fnBody:empty { display: none; }
   #esTitle { width: 200px; font-weight: 600; background: transparent; border: 1px solid transparent; color: var(--text); padding: 5px 6px; border-radius: 5px; font: inherit; }
   #esTitle:hover, #esTitle:focus { border-color: var(--line); }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
@@ -645,26 +672,127 @@
   .seg button.on { background: var(--raised); color: var(--text); }
   #esVersions { background: var(--field); border: 1px solid var(--line); color: var(--text); padding: 5px; border-radius: 6px; max-width: 170px; }
   #esNote { padding: 6px 14px; min-height: 18px; }
-  #esBoard { flex: 1; min-height: 0; overflow: auto; padding: 10px 14px; }
-  .esStrip { display: flex; align-items: flex-start; gap: 0; height: 100%; }
-  .esCard { flex: 0 0 auto; position: relative; background: var(--card); border: 2px solid transparent; border-radius: 5px; padding: 4px; cursor: grab; }
-  .esCard.locked { border-color: #6b5a2a; cursor: default; }
-  .esCard.drop { border-color: var(--accent); }
-  .esCard img { display: block; height: 220px; max-width: 340px; object-fit: contain; }
-  .esContact .esCard img { height: 150px; max-width: 220px; }
-  .esCard .num { position: absolute; left: 8px; top: 8px; background: #000c; font-size: 12px; padding: 1px 7px; border-radius: 3px; }
-  .esCard .tools { position: absolute; right: 8px; top: 8px; display: flex; gap: 4px; }
-  .esCard .tools button { padding: 1px 6px; font-size: 12px; background: #000b; border-color: var(--hoverline); }
-  .esCard .tools .lk.on { background: #6b5a2a; color: #fff; }
-  .esCard .cap { font-size: 11px; color: var(--muted); padding: 3px 2px 0; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .esCard input.ttl { width: 100%; margin-top: 3px; background: var(--field); border: 1px solid var(--line); color: var(--text); font-size: 12px; padding: 3px 5px; border-radius: 4px; }
-  .esCard .gr { position: absolute; left: 8px; bottom: 26px; font-size: 10px; background: #000b; color: var(--accent); padding: 0 5px; border-radius: 3px; }
-  .esGap { flex: 0 0 96px; align-self: center; text-align: center; font-size: 11px; color: var(--muted); padding: 0 4px; }
-  .esGap .why { display: block; min-height: 30px; }
-  .esGap.warn .why { color: #e3a36f; }
-  .esGap button { margin-top: 4px; padding: 0 8px; font-size: 13px; }
-  .esGap.sel button { background: var(--accent); color: var(--accent-ink); }
-  .esContact { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  /* Essays light table: the essay as prints in reading order, the rest of your selection on the table below */
+  #esZone, #ltTableWrap { user-select: none; -webkit-user-select: none; }
+  #esZone { flex: none; background: var(--stage); border-bottom: 1px solid var(--line); padding: 4px 14px 6px; position: relative; }
+  #esBoard { overflow: auto; padding: 22px 4px 14px; }
+  #esBoard.ltStrip { display: flex; flex-wrap: nowrap; align-items: flex-start; overflow-x: auto; overflow-y: hidden; min-height: 130px; }
+  #esBoard.ltWall { display: flex; flex-wrap: wrap; align-items: flex-start; row-gap: 16px; max-height: 50vh; overflow-y: auto; }
+  #esBoard.spreads { max-height: none; height: 62vh; }
+  #esBoard.ltEmpty::before { content: "Drag prints up here from the table to start the essay"; color: var(--muted); padding: 40px; }
+  .ltPrint { position: relative; flex: none; background: #f4f1ea; padding: 6px 6px 22px; border-radius: 2px; box-shadow: 0 2px 6px #0009; cursor: grab; }
+  .ltPrint img { display: block; height: var(--ph, 150px); width: auto; max-width: calc(var(--ph, 150px) * 1.6); pointer-events: none; background: #ddd8cc; min-width: 40px; }
+  .ltPrint .num { position: absolute; left: 7px; bottom: 4px; font: 600 11px/14px -apple-system, sans-serif; color: #555; }
+  .ltPrint .tag { position: absolute; right: 7px; bottom: 4px; font: 11px/14px -apple-system, sans-serif; color: #8a7a55; }
+  .ltPrint .ttl { position: absolute; left: 24px; right: 50px; bottom: 3px; font: italic 11px/16px Georgia, serif; color: #3a372f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: text; border-radius: 2px; }
+  .ltPrint .ttl:empty::before { content: "add a title"; color: #b3ad9f; opacity: 0; }
+  .ltPrint:hover .ttl:empty::before { opacity: 1; }
+  .ltPrint .ttl:hover { background: #e7e2d6; }
+  .ltPrint input.ttlIn { position: absolute; left: 22px; right: 6px; bottom: 1px; height: 19px; font: italic 12px Georgia, serif; color: #222; background: #fff; border: 1px solid var(--accent); border-radius: 2px; padding: 0 4px; z-index: 3; }
+  .ltPrint.sel { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .ltPrint.flash { outline: 4px solid #6fd28a; outline-offset: 2px; }
+  .ltPrint.locked { cursor: default; }
+  .ltPrint.locked::after { content: "🔒"; position: absolute; top: 9px; right: 9px; font-size: 12px; filter: drop-shadow(0 1px 2px #000); }
+  .ltPrint.flag::before { content: ""; position: absolute; top: 9px; left: 9px; width: 10px; height: 10px; border-radius: 50%; background: #f0a95a; box-shadow: 0 0 0 2px #0008; }
+  .ltPrint .x, .ltPrint .lk { position: absolute; top: -8px; width: 20px; height: 20px; border-radius: 50%; border: 0; padding: 0; background: #333; color: #ddd; font-size: 11px; line-height: 20px; display: none; z-index: 2; }
+  .ltPrint .x { right: -8px; } .ltPrint .lk { right: 16px; font-size: 10px; }
+  .ltPrint:hover .x, .ltPrint:hover .lk { display: block; }
+  .ltCell { display: flex; flex: none; align-items: flex-start; }
+  .ltJoint { flex: none; width: 26px; align-self: center; display: flex; justify-content: center; position: relative; margin-top: -10px; cursor: pointer; }
+  .ltJoint i { display: block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--stage); }
+  .ltJoint.strong i { background: var(--accent); }
+  .ltJoint.ok i { background: #6c6a66; width: 9px; height: 9px; }
+  .ltJoint.weak i { background: #f0a95a; }
+  .ltJoint.dup i { background: var(--danger); }
+  .ltJoint.gap i { box-shadow: 0 0 0 4px #e0b34a66; }
+  .ltJoint .why { position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); white-space: nowrap; background: #000d; color: #eee; font-size: 11px; padding: 3px 7px; border-radius: 4px; pointer-events: none; display: none; z-index: 5; }
+  .ltJoint:hover .why { display: block; }
+  .ltInsert { flex: none; width: 6px; align-self: stretch; min-height: 60px; background: var(--accent); border-radius: 3px; margin: 0 10px; box-shadow: 0 0 12px var(--accent); }
+  .ltChapter { flex: none; align-self: stretch; width: 2px; background: repeating-linear-gradient(var(--muted) 0 4px, transparent 4px 8px); margin: 0 8px; opacity: .5; }
+  .ltZoneHead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .ltZoneHead input[type=range] { width: 90px; }
+  /* rhythm bar: height = shot size, colour = main accent, fill lightness + outline = light */
+  #ltRibbon { display: flex; gap: 2px; align-items: flex-end; height: 70px; padding: 4px 4px 7px; }
+  #ltRibbon .b { flex: 1 1 0; max-width: 46px; min-width: 10px; border-radius: 3px 3px 0 0; position: relative; cursor: pointer; background-color: #2e2d2b; }
+  #ltRibbon .b.sel { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #ltRibbon .b.runbad::after { content: ""; position: absolute; left: -1px; right: -1px; bottom: -7px; height: 4px; background: #f0a95a; border-radius: 2px; }
+  .pt-red { --hue: 4; --sat: 88%; } .pt-orange { --hue: 28; --sat: 95%; } .pt-yellow { --hue: 50; --sat: 100%; } .pt-green { --hue: 125; --sat: 70%; }
+  .pt-blue { --hue: 215; --sat: 90%; } .pt-pink { --hue: 330; --sat: 85%; } .pt-purple { --hue: 275; --sat: 75%; } .pt-none { --hue: 40; --sat: 4%; }
+  [class*="pt-"] { background-color: hsl(var(--hue, 40), var(--sat, 4%), var(--lit, 50%)) !important; }
+  .lt-bright { --lit: 66%; border: 3px solid #ffffff; }
+  .lt-mid { --lit: 46%; border: 1.5px solid #9a968e; }
+  .lt-dark { --lit: 24%; border: 2.5px dashed #cfcac0; }
+  #ltKey { display: flex; gap: 8px 14px; padding: 2px 4px 0; font-size: 11px; color: var(--muted); flex-wrap: wrap; align-items: center; }
+  #ltKey .k { display: inline-flex; align-items: center; gap: 5px; }
+  #ltKey .sw { display: inline-block; width: 14px; height: 14px; border-radius: 2px; background-color: #2e2d2b; }
+  #ltKey .sep { width: 1px; height: 14px; background: var(--line); }
+  /* the table */
+  #ltTableWrap { flex: 1; min-height: 120px; display: flex; flex-direction: column; }
+  #ltTableHead { display: flex; gap: 8px; align-items: center; padding: 6px 14px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+  #ltTableHead b { color: var(--text); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+  #ltTableHead select { background: var(--field); border: 1px solid var(--line); color: var(--text); padding: 3px 5px; border-radius: 6px; font: inherit; }
+  #ltTable { flex: 1; min-height: 0; overflow: auto; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 16px; padding: 16px;
+             background-image: radial-gradient(#ffffff08 1px, transparent 1px); background-size: 18px 18px; }
+  #ltTable.dropping { box-shadow: inset 0 0 0 3px var(--accent); }
+  #ltTable .ltPrint { padding: 4px 4px 12px; }
+  #ltTable .ltPrint img { height: 96px; max-width: 154px; }
+  #ltTable .fit { position: absolute; right: 5px; bottom: 0; font-size: 10px; color: #6b7c3a; font-weight: 600; }
+  #ltTable .msg { color: var(--muted); padding: 10px; }
+  .ltGhost { position: fixed; z-index: 100; pointer-events: none; transform: rotate(-2.5deg) scale(1.06); box-shadow: 0 18px 40px #000c !important; margin: 0; }
+  .ltPrint.placeholder { opacity: .18; }
+  #ltHint { position: fixed; z-index: 101; pointer-events: none; background: #000e; color: #fff; font-size: 12px; padding: 5px 9px; border-radius: 6px; border-left: 3px solid var(--accent); white-space: nowrap; display: none; }
+  /* the guide (right-hand panel) */
+  .ltMeter { display: flex; gap: 8px; }
+  .ltMeter div { flex: 1; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+  .ltMeter b { display: block; font-size: 18px; font-weight: 600; }
+  .ltMeter span { font-size: 11px; color: var(--muted); }
+  .ltChk { display: flex; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--linesoft); font-size: 12px; line-height: 1.4; }
+  .ltChk .d { flex: none; width: 9px; height: 9px; border-radius: 50%; margin-top: 4px; }
+  .ltChk.good .d { background: #6cc28a; } .ltChk.warn .d { background: #f0a95a; } .ltChk.bad .d { background: var(--danger); } .ltChk.info .d { background: #6c6a66; }
+  .ltChk .t { flex: 1; min-width: 0; }
+  .ltChk button, .ltIdea button, .ltPlace button, #ltSel .row button { margin-top: 4px; padding: 2px 8px; font-size: 12px; }
+  .ltMini { display: inline-flex; gap: 3px; vertical-align: middle; }
+  .ltMini img { height: 24px; border-radius: 2px; }
+  .ltIdea { display: flex; gap: 8px; align-items: center; padding: 6px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; background: var(--card); }
+  .ltIdea img { height: 42px; border-radius: 2px; flex: none; cursor: pointer; }
+  .ltIdea .t { flex: 1; font-size: 12px; line-height: 1.35; min-width: 0; }
+  #ltSel > img { width: 100%; border-radius: 3px; display: block; margin-bottom: 6px; cursor: zoom-in; }
+  #ltSel .facts { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  #ltSel .ai { background: var(--card); border-left: 3px solid var(--accent); padding: 6px 8px; border-radius: 4px; font-size: 12px; margin-bottom: 6px; }
+  #ltSel .ai.cut { border-left-color: var(--danger); } #ltSel .ai.maybe { border-left-color: #f0a95a; }
+  #ltSel .row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .ltPlace { display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 12px; padding: 4px 0; border-bottom: 1px solid var(--linesoft); }
+  #ltEditor { font-size: 12px; line-height: 1.45; } #ltEditor p { margin: 0 0 6px; }
+  #ltEditor .ltTitles .irow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 4px; }
+  #ltEditor .ltTitles span { font-style: italic; flex: 1; }
+  #ltEditor .ltTitles button { flex: 0 0 auto; width: auto; padding: 2px 10px; }
+  /* one print large, with its neighbours */
+  #ltBig { position: fixed; inset: 0; background: #000e; z-index: 200; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 14px; }
+  #ltBig.on { display: flex; }
+  #ltBig .tri { display: flex; gap: 18px; align-items: center; }
+  #ltBig .tri img { max-height: 62vh; max-width: 34vw; box-shadow: 0 8px 30px #000; }
+  #ltBig .tri img.main { height: 74vh; max-height: none; max-width: 72vw; object-fit: contain; box-shadow: none; filter: drop-shadow(0 8px 30px #000); }
+  #ltBig .tri img.side { max-height: 26vh; max-width: 11vw; }   /* the same size from the essay or the table; neighbours small */
+  #ltBig .tri img.side { opacity: .55; cursor: pointer; }
+  #ltBig .cap { color: #ddd; max-width: 760px; text-align: center; font-size: 13px; }
+  #ltBig .cap b { color: #e0b34a; } #ltBig .small { color: #999; }
+  .ltPair { display: flex; position: relative; gap: 3px; }
+  .ltPair::after { content: ""; position: absolute; inset: -5px; border: 1.5px dashed #e0b34a99; border-radius: 4px; pointer-events: none; }
+  .ltPair .clip { position: absolute; top: -16px; left: 50%; transform: translateX(-50%) rotate(-12deg); font-size: 18px; line-height: 1; padding: 2px 4px; z-index: 3; cursor: grab; filter: drop-shadow(0 1px 2px #000); }
+  .ltPair .clip:hover { transform: translateX(-50%) rotate(-12deg) scale(1.2); }
+  .ltPrint.clipL { box-shadow: -7px 0 0 var(--accent), 0 2px 6px #0009; } .ltPrint.clipR { box-shadow: 7px 0 0 var(--accent), 0 2px 6px #0009; }
+  #ltTable .fit.pair { color: #a8822a; cursor: pointer; } #ltTable .fit.pair:hover { text-decoration: underline; }
+  .ltTip { color: var(--faint); }
+  #ltMenu { position: fixed; z-index: 300; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 5px 0; min-width: 210px; font-size: 13px; box-shadow: 0 12px 30px #0008; }
+  #ltMenu[hidden] { display: none; }
+  #ltMenu div { padding: 4px 14px; display: flex; justify-content: space-between; gap: 16px; cursor: default; }
+  #ltMenu div:hover { background: var(--accent); color: var(--accent-ink); }
+  #ltMenu kbd { color: var(--muted); font: 12px -apple-system, sans-serif; } #ltMenu div:hover kbd { color: var(--accent-ink); }
+  #ltMenu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+  .esPage.pairL { box-shadow: inset -3px 0 0 #e0b34a88; } .esPage.pairR { box-shadow: inset 3px 0 0 #e0b34a88; }
+  #esPanel.shut { display: none; }
+  #esPanelGroups, #esPanelTabs, #esGrip { display: none !important; }
+  #esPanelTitle { font-size: 14px; flex: 1; } #esPanelClose { background: none; border: 0; color: var(--muted); font-size: 15px; }
   .esSpreads { display: flex; flex-direction: column; gap: 18px; align-items: center; }
   .esSpread { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px; background: var(--stage); padding: 10px; border-radius: 4px; width: min(900px, 100%); }
   .esPage { min-width: 0; overflow: hidden; aspect-ratio: 3 / 2.1; background: #f1efe9; display: flex; align-items: center; justify-content: center; position: relative; }
@@ -674,7 +802,9 @@
   .esPage.left .pn { left: 8px; } .esPage.right .pn { right: 8px; }
   .esSpreadWhy { grid-column: 1 / -1; text-align: center; font-size: 11px; color: var(--muted); padding-top: 4px; }
   #esPanel.tall #esPanelBody { flex-direction: column; overflow-y: auto; overflow-x: hidden; }
-  #esPanel { border-top: 1px solid var(--line); height: var(--esPanelH, 320px); display: flex; flex-direction: column; flex: 0 0 auto; position: relative; }
+  #esPanel { position: absolute; left: 12px; right: 12px; bottom: 12px; height: min(360px, 55%); z-index: 40; display: flex; flex-direction: column;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 16px 40px #0008; }
+  #esPanel.tall { height: auto; max-height: calc(100% - 70px); } #esPanel.tall #esPanelBody { flex: 0 1 auto; }
   #esGrip { position: absolute; left: 0; right: 0; top: -5px; height: 10px; cursor: ns-resize; z-index: 4; }
   #esGrip::after { content: ""; position: absolute; left: 50%; top: 3px; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; background: var(--faint); }
   #esGrip:hover::after { background: var(--accent); }
@@ -700,6 +830,7 @@
   .esCheck .mk { color: #e0796b; font-weight: 600; }
   .esCheck.ok .mk { color: #6cc28a; }
   .esCheck.ok { opacity: 0.7; }
+  .esCheck.aiSec { opacity: 1; }   /* the AI editor's notes: never faded like passed checks */
   .esCheck .rule { color: var(--text); font-weight: 600; font-size: 12px; }
   .esCheck .why { color: var(--text); font-size: 12px; margin: 3px 0 5px; white-space: normal; cursor: pointer; }
   .esCheck .imgs { display: flex; gap: 3px; margin-bottom: 6px; cursor: pointer; }
@@ -1010,17 +1141,29 @@ body.nopub #lbPublish, body.nopub #esPanelTabs [data-p="publish"], body.nopub #e
     <div id="esWork" hidden>
      <div id="esLeft">
       <div id="esTop">
-        <span class="seg"><button data-view="strip" class="on">Strip</button><button data-view="contact">Contact sheet</button><button data-view="spreads">Spreads</button></span>
-        <button id="esUndo" title="Undo (⌘Z)">Undo</button>
+        <span class="seg"><button data-view="strip" class="on" title="One long row, read left to right">Strip</button><button data-view="wall" title="Rows, like prints pinned on a wall">Wall</button><button data-view="spreads" title="As facing pages in a book">Spreads</button></span>
+        <button id="esUndo" title="Undo (⌘Z)">↶ Undo</button><button id="esRedo" title="Redo (⇧⌘Z)">↷ Redo</button>
         <button id="esShow" title="Play the essay full screen in this order (double-click a photo to start from it)">▶ Slideshow</button>
-        <button id="esExport" class="primary" title="Export photos, book PDF, contact sheet or publish to your website">Output…</button>
-        <span id="esMore"><button id="esMoreBtn" title="More">⋯</button><div id="esMoreMenu" hidden><button id="esDelete" title="Delete this essay (your photos are not touched)">Delete this essay…</button></div></span>
+        <button id="esExport" class="primary" title="Everything that goes out: photos folder, book PDF, contact sheet, website">Finish…</button>
+        <span id="esMore"><button id="esMoreBtn" title="Look, versions, arrange style, brief, delete">⋯</button><div id="esMoreMenu" hidden>
+          <button data-set="look">Look and versions…</button><button data-set="arrange">Arrange in a style…</button><button data-set="brief">Brief and re-choose…</button><hr>
+          <button data-act="ai">Ask the AI editor…</button><button data-act="check">Full photobook check…</button><hr>
+          <button id="esDelete" title="Delete this essay (your photos are not touched)">Delete this essay…</button></div></span>
       </div>
       <div id="esNote" class="small"></div>
-      <div id="esBoard"></div>
-      <div id="esPanel"><div id="esGrip" title="Drag to resize · double-click for the standard size"></div>
-        <div class="esPanelHead"><div class="seg" id="esPanelGroups"><button data-g="arrange" class="on">Arrange</button><button data-g="output">Output</button></div>
-          <div class="seg" id="esPanelTabs"><button data-p="check" title="Photobook guidelines: what works and what to fix">Check</button><button data-p="ai" title="Claude reviews the essay like a photobook editor">AI editor</button><button data-p="pairs" class="on">Pairs</button><button data-p="bench" title="Photos from your selection that weren't chosen">Bench</button><button data-p="fill">Fill the gap</button><button data-p="replace" hidden>Replace</button><button data-p="export" title="The photos in order as 01_title.jpg, in a new folder">JPG folder</button><button data-p="book" title="A print-ready book or zine PDF">Book / zine PDF</button><button data-p="contact" title="A PDF contact sheet with numbers and titles">Contact sheet PDF</button><button data-p="publish" title="Publish to your WordPress website (as a draft)">Website draft</button><button data-p="single" title="Add one photo to the Single frames page on your website">Single frame</button><button data-p="brief" hidden>Brief</button></div></div>
+      <div id="esZone">
+        <div class="ltZoneHead"><span id="ltCount"></span><span style="flex:1"></span><span id="ltSizeWrap">Print size <input type="range" id="ltSize" min="90" max="240" value="150"></span></div>
+        <div id="esBoard"></div>
+        <div id="ltRibbon"></div><div id="ltKey"></div>
+      </div>
+      <div id="ltTableWrap">
+        <div id="ltTableHead"><b>On the table</b><span id="ltTCount"></span><span style="flex:1"></span>Sort
+          <select id="ltSort"><option value="fit">Fits the essay best</option><option value="strong">Strongest first</option><option value="time">Date taken</option><option value="scale">Shot size</option><option value="shoot">Shoot</option></select></div>
+        <div id="ltTable"></div>
+      </div>
+      <div id="esPanel" class="shut"><div id="esGrip" title="Drag to resize · double-click for the standard size"></div>
+        <div class="esPanelHead"><b id="esPanelTitle"></b><button id="esPanelClose" title="Close (Esc)">✕</button><div class="seg" id="esPanelGroups"><button data-g="arrange" class="on">Arrange</button><button data-g="output" hidden>Output</button></div>
+          <div class="seg" id="esPanelTabs"><button data-p="check" title="Photobook guidelines: what works and what to fix">Check</button><button data-p="ai" title="Claude reviews the essay like a photobook editor">AI editor</button><button data-p="pairs">Pairs</button><button data-p="bench" hidden>Bench</button><button data-p="fill">Fill the gap</button><button data-p="replace" hidden>Replace</button><button data-p="export" title="The photos in order as 01_title.jpg, in a new folder">JPG folder</button><button data-p="book" title="A print-ready book or zine PDF">Book / zine PDF</button><button data-p="contact" title="A PDF contact sheet with numbers and titles">Contact sheet PDF</button><button data-p="publish" title="Publish to your WordPress website (as a draft)">Website draft</button><button data-p="single" title="Add one photo to the Single frames page on your website">Single frame</button><button data-p="brief" hidden>Brief</button></div></div>
         <div id="esPanelBody" class="small"></div>
       </div>
      </div>
@@ -1028,6 +1171,21 @@ body.nopub #lbPublish, body.nopub #esPanelTabs [data-p="publish"], body.nopub #e
       <div class="isec"><h4>Essay</h4>
         <input type="text" id="esTitle" title="Essay name">
         <span id="esCount" class="small"></span>
+      </div>
+      <div class="isec" id="ltGuide"><h4>How the story reads</h4>
+        <div class="ltMeter"><div><b id="ltMFlow">–</b><span>flow between frames</span></div><div><b id="ltMPace">–</b><span>pace</span></div><div><b id="ltMLen">–</b><span>frames</span></div></div>
+        <div id="ltChecks" class="small"></div>
+      </div>
+      <div class="isec"><h4>Selected print</h4><div id="ltSel" class="small"></div></div>
+      <div class="isec"><h4>Ideas from the table</h4><div id="ltIdeas" class="small"></div></div>
+      <div class="isec" id="ltEdWrap" hidden><h4>Your AI editor said</h4><div id="ltEditor"></div></div>
+     </aside>
+    </div>
+  </div>
+</section>
+<div id="ltHint"></div><div id="ltMenu" hidden></div>
+<div id="esSet" hidden><button id="esSetClose" class="x" title="Close (Esc)">✕</button>
+      <div class="isec" data-s="look"><h4>Look and versions</h4>
         <label for="esInLook">Look for photos not graded yet</label>
         <select id="esInLook" title="Exports and the book use it for photos you haven't graded in Grade"></select>
         <label for="esVersions">Versions</label>
@@ -1036,7 +1194,7 @@ body.nopub #lbPublish, body.nopub #esPanelTabs [data-p="publish"], body.nopub #e
         <button id="esSaveV">Save version</button>
         </div>
       </div>
-      <div class="isec"><h4>Arrange</h4>
+      <div class="isec" data-s="arrange"><h4>Arrange in a style</h4>
         <select id="esStyle" title="How to arrange the photos">
           <optgroup label="Photobook styles">
             <option value="classic" title="Frank, Cartier-Bresson: chapters, a strong opener and closer, motifs as a refrain">Classic (Frank, Cartier-Bresson)</option>
@@ -1053,11 +1211,11 @@ body.nopub #lbPublish, body.nopub #esPanelTabs [data-p="publish"], body.nopub #e
         <div class="irow"><button id="esArrange" title="Suggest an order in this style (locked photos stay; Undo goes back)">Arrange</button></div>
         <div class="small">Locked photos (🔒) stay where they are. Undo (⌘Z) goes back.</div>
       </div>
-      <div class="isec"><h4>Brief</h4><div id="esInBrief" class="small"></div></div>
-     </aside>
-    </div>
-  </div>
-</section>
+      <div class="isec" data-s="brief"><h4>Brief</h4><div id="esInBrief" class="small"></div></div>
+</div>
+<div id="fnSheet" hidden><div class="fnBox"><button id="fnClose" class="x" title="Close (Esc)">✕</button><h3 id="fnTitle"></h3>
+  <div id="fnReady"></div><div id="fnCards"></div><div id="fnBody" class="small"></div></div></div>
+<div id="ltBig"><div class="tri"></div><div class="cap"></div><div class="small keys"></div></div>
 <div id="ssView" hidden>
   <img class="ssImg" alt=""><img class="ssImg" alt="">
   <div class="ssCard" id="ssStart"><h1 id="ssName"></h1><p id="ssSub"></p></div>
@@ -2215,6 +2373,7 @@ const esc = (t) => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<":
 function setTab(tab) {
   if (!$("libView").hidden && tab !== "lib") L.scroll = $("libMain").scrollTop;   // a hidden panel forgets its scroll
   const lib = tab === "lib", grade = tab === "grade", cullT = tab === "cull", essT = tab === "essay", imp = tab === "imp";
+  if (!essT && typeof fnClose === "function") { fnClose(); $("esSet").hidden = true; ltMenuClose(); }
   $("impView").hidden = !imp; $("tabImp").classList.toggle("on", imp);
   if (imp) imOpen(); else imLeave();
   $("libView").hidden = !lib; $("gradeView").hidden = !grade; $("cullView").hidden = !cullT;
@@ -4775,7 +4934,7 @@ function gradeBW(on) {                       // a viewing aid only: nothing is s
 $("zBW").onclick = () => gradeBW();
 
 // --- Essays -----------------------------------------------------------------------------------
-const ES = { id: null, photos: [], trans: [], view: "strip", undo: [], panel: "check", gap: null, setup: false };
+const ES = { id: null, photos: [], trans: [], view: "strip", undo: [], redo: [], panel: "check", gap: null, setup: false, shut: true };
 const esJSON = (body) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 async function esOpen() { esList(); }
 function esWhen(ts) {                       // "Today", "Yesterday", "3 days ago", "12 Nov", "12 Nov 2025"
@@ -4834,7 +4993,9 @@ async function esTagToLib(tag, essay) {          // the Library, showing only th
 async function esLoad(id, keepUndo = false) {
   $("esNote").textContent = "Loading…";
   const e = await (await api("/api/essays/" + id)).json();
-  if (!keepUndo && ES.id !== id) ES.undo = [];
+  if (!keepUndo && ES.id !== id) { ES.undo = []; ES.redo = []; }
+  if (ES.id !== id) { LT.sel = null; if (LT.data && LT.data.essay !== id) LT.data = null; }
+  e.photos.forEach((p, k) => { p.pairWith = p.paired && e.photos[k + 1] ? e.photos[k + 1].id : null; });
   Object.assign(ES, { id, name: e.name, target: e.target, look: e.look, photos: e.photos, versions: e.versions, gap: null,
                       brief: e.brief, pool: e.pool });
   if (ES.panel === "replace") ES.panel = "bench";
@@ -4843,7 +5004,7 @@ async function esLoad(id, keepUndo = false) {
   $("esVersions").innerHTML = `<option value="">Versions (${e.versions.length})</option>` +
     e.versions.map(v => `<option value="${v.id}">${esc(v.name)} · ${esc(v.created.slice(5, 16))}</option>`).join("");
   $("esNote").textContent = "";
-  esList(); esRender(); esTransitions(); esPanel(ES.panel); esInspRender();
+  esList(); esRender(); esTransitions(); if (!ES.shut && !ES_GROUPS.output.includes(ES.panel)) esPanel(ES.panel); esInspRender(); ltLoad();
 }
 // The right-hand panel: the essay's name, count, look, versions, arrangement style and brief.
 function esInspRender() {
@@ -4863,7 +5024,7 @@ function esCount() {
   $("esCount").textContent = `${n} photo${n === 1 ? "" : "s"}` + (t ? ` · target ${t}` + (n > t ? ` (${n - t} over)` : "") : "");
 }
 function esSnapshot() { return JSON.stringify(ES.photos.map(p => ({ id: p.id, locked: p.locked, title: p.title }))); }
-function esPushUndo() { ES.undo.push({ snap: esSnapshot(), photos: JSON.parse(JSON.stringify(ES.photos)), brief: JSON.stringify(ES.brief || null) }); if (ES.undo.length > 50) ES.undo.shift(); }
+function esPushUndo() { ES.redo = []; ES.undo.push({ snap: esSnapshot(), photos: JSON.parse(JSON.stringify(ES.photos)), brief: JSON.stringify(ES.brief || null) }); if (ES.undo.length > 50) ES.undo.shift(); }
 let esSaveTimer = null;
 function esSave() {
   clearTimeout(esSaveTimer);
@@ -4872,18 +5033,20 @@ function esSave() {
 }
 async function esSaveNow() {
   clearTimeout(esSaveTimer);
-  const locked = {}, titles = {};
-  ES.photos.forEach(p => { locked[p.id] = p.locked; titles[p.id] = p.title || ""; });
-  try { await api(`/api/essays/${ES.id}/order`, esJSON({ order: ES.photos.map(p => p.id), locked, titles })); esList(); }
+  ltNormalise();
+  const locked = {}, titles = {}, paired = {};
+  ES.photos.forEach(p => { locked[p.id] = p.locked; titles[p.id] = p.title || ""; paired[p.id] = p.pairWith != null; });
+  try { await api(`/api/essays/${ES.id}/order`, esJSON({ order: ES.photos.map(p => p.id), locked, titles, paired })); esList(); }
   catch (e) { $("esNote").textContent = "Couldn't save: " + e.message; }
 }
 async function esTransitions() {
-  if (ES.panel === "check") { clearTimeout(ES.checkTimer); ES.checkTimer = setTimeout(() => { if (ES.panel === "check") esPanel("check"); }, 600); }
-  if (ES.photos.length < 2) { ES.trans = []; return esRender(); }
+  if (ES.panel === "check" && !ES.shut) { clearTimeout(ES.checkTimer); ES.checkTimer = setTimeout(() => { if (ES.panel === "check") esPanel("check"); }, 600); }
+  if (ES.photos.length < 2) { ES.trans = []; if (ES.view === "spreads") esRender(); return; }
+  if (ES.view !== "spreads") return;             // the strip and wall read their joins from the light table
   const order = ES.photos.map(p => p.id).join(",");
   try {
     const t = await (await api(`/api/essays/${ES.id}/transitions?` + q({ order }))).json();
-    if (order === ES.photos.map(p => p.id).join(",")) { ES.trans = t; esRender(); }
+    if (order === ES.photos.map(p => p.id).join(",") && ES.view === "spreads") { ES.trans = t; esRender(); }
   } catch (e) {}
 }
 function esReorder(from, to) {                 // move a photo; locked photos keep their places
@@ -4895,61 +5058,27 @@ function esReorder(from, to) {                 // move a photo; locked photos ke
   for (let i = 0; i < arr.length; i++) out.push(lockedAt.includes(i) ? ES.photos[i] : free.shift());
   ES.photos = out;
 }
-function esCard(p, i, opts = {}) {
-  const d = document.createElement("div");
-  d.className = "esCard" + (p.locked ? " locked" : ""); d.draggable = !p.locked; d.dataset.i = i;
-  d.title = (p.why && p.why.length ? "Chosen because: " + p.why.join(" · ") + "\n" : "") + p.name;
-  d.innerHTML = `<img src="/api/essays/thumb/${p.id}?v=${PICV}" alt="" draggable="false"><span class="num">${i + 1}</span>
-    <span class="tools"><button class="lk ${p.locked ? "on" : ""}" title="${p.locked ? "Unlock" : "Lock in place"}">${p.locked ? "🔒" : "🔓"}</button><button class="rp" title="Suggest a replacement from the bench">⇄</button><button class="rm" title="Remove from the essay">✕</button></span>
-    ${p.image === "graded" ? `<span class="gr" title="Shown as your graded JPG">graded</span>` : ""}
-    ${opts.titles ? `<input class="ttl" placeholder="Title" value="${esc(p.title || "")}">` : `<div class="cap">${esc(p.title || p.name)}</div>`}`;
-  d.querySelector(".lk").onclick = (e) => { e.stopPropagation(); esPushUndo(); p.locked = !p.locked; esRender(); esSave(); };
-  d.querySelector(".rm").onclick = (e) => { e.stopPropagation(); esPushUndo(); ES.photos.splice(i, 1); esRender(); esSave(); };
-  d.querySelector(".rp").onclick = (e) => { e.stopPropagation(); ES.replaceId = p.id; esPanel("replace"); };
-  const ttl = d.querySelector(".ttl");
-  if (ttl) ttl.onchange = () => { esPushUndo(); p.title = ttl.value; esSave(); };
-  d.addEventListener("dblclick", (e) => { if (!e.target.closest("button, input")) ssOpen(i); });
-  d.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", String(i)); e.dataTransfer.effectAllowed = "move"; });
-  d.addEventListener("dragover", (e) => { e.preventDefault(); d.classList.add("drop"); });
-  d.addEventListener("dragleave", () => d.classList.remove("drop"));
-  d.addEventListener("drop", (e) => {
-    e.preventDefault(); d.classList.remove("drop");
-    const from = +e.dataTransfer.getData("text/plain");
-    if (Number.isNaN(from) || from === i) return;
-    esPushUndo(); esReorder(from, i); esRender(); esSave();
-  });
-  return d;
-}
-function esGap(pos) {
-  const g = document.createElement("div");
-  const t = pos > 0 && pos < ES.photos.length ? ES.trans[pos - 1] : null;
-  g.className = "esGap" + (ES.gap === pos ? " sel" : "") + (t && t.reason.startsWith("⚠") ? " warn" : "");
-  g.innerHTML = `<span class="why">${t ? esc(t.reason) : ""}</span><button title="Fill the gap: suggest photos that would fit here">+</button>`;
-  g.querySelector("button").onclick = () => { ES.gap = pos; esPanel("fill"); esRender(); };
-  return g;
-}
-function esRender() {
+function esRender(animate = false) {
+  ltNormalise();                                  // whatever changed the order, a pair's two prints stay together
   esCount();
   const at = (id) => ES.photos.findIndex(p => p.id === +id) + 1;    // keep pair numbers in step with the order
   document.querySelectorAll("#esPanelBody .pnum").forEach(el => {
     const a = at(el.dataset.a), b = at(el.dataset.b);
     el.textContent = a && b ? `#${a} + #${b}` : "(one was removed)";
   });
-  const B = $("esBoard"); B.innerHTML = "";
   document.querySelectorAll("#esTop .seg button").forEach(b => b.classList.toggle("on", b.dataset.view === ES.view));
-  if (ES.view === "strip") {
-    const row = document.createElement("div"); row.className = "esStrip";
-    row.appendChild(esGap(0));
-    ES.photos.forEach((p, i) => { row.appendChild(esCard(p, i)); row.appendChild(esGap(i + 1)); });
-    B.appendChild(row);
-  } else if (ES.view === "contact") {
-    const grid = document.createElement("div"); grid.className = "esContact";
-    ES.photos.forEach((p, i) => grid.appendChild(esCard(p, i, { titles: true })));
-    B.appendChild(grid);
-  } else {
+  if (ES.view !== "spreads") { ltRender(animate); esFlashMarks(); return; }
+  const B = $("esBoard"); B.innerHTML = ""; B.className = "spreads";
+  $("ltRibbon").hidden = $("ltKey").hidden = $("ltSizeWrap").hidden = true;
+  ltRenderTable(); ltRenderGuide();
+  {
     // Spreads: page 1 alone on the right (like a printed zine), then facing pairs.
     const wrap = document.createElement("div"); wrap.className = "esSpreads";
-    const pages = [null, ...ES.photos.map((p, i) => ({ p, i }))];
+    const pages = [null];
+    ES.photos.forEach((p, i) => {
+      if (p.pairWith != null && pages.length % 2 === 1) pages.push(null);     // a pair always faces itself
+      pages.push({ p, i });
+    });
     if (pages.length % 2) pages.push(null);
     for (let k = 0; k < pages.length; k += 2) {
       const sp = document.createElement("div"); sp.className = "esSpread";
@@ -4968,7 +5097,10 @@ function esRender() {
         sp.appendChild(page);
       });
       const a = pages[k], b = pages[k + 1];
-      if (a && b) { const t = ES.trans[a.i]; const w = document.createElement("div"); w.className = "esSpreadWhy"; w.textContent = t ? t.reason : ""; sp.appendChild(w); }
+      if (a && b && a.p.pairWith === b.p.id) {
+        sp.children[0].classList.add("pairL"); sp.children[1].classList.add("pairR");
+        const w = document.createElement("div"); w.className = "esSpreadWhy"; w.textContent = "📎 a pair · " + ltPairWhy(a.p.id, b.p.id); sp.appendChild(w);
+      } else if (a && b) { const t = ES.trans.find(x => x.a === a.p.id && x.b === b.p.id); const w = document.createElement("div"); w.className = "esSpreadWhy"; w.textContent = t ? t.reason : ""; sp.appendChild(w); }
       wrap.appendChild(sp);
     }
     B.appendChild(wrap);
@@ -4985,7 +5117,760 @@ function esFitPage(page) {
   const k = Math.min(0.86 * pw / im.naturalWidth, 0.82 * ph / im.naturalHeight);
   im.style.width = Math.round(im.naturalWidth * k) + "px"; im.style.height = Math.round(im.naturalHeight * k) + "px";
 }
-document.querySelectorAll("#esTop .seg button").forEach(b => b.onclick = () => { ES.view = b.dataset.view; esRender(); });
+// --- The light table (Essays): the essay as prints in reading order (Strip / Wall) and every other photo you
+// chose it from on the table below. Drag prints between them; the guide on the right reads the order as you
+// go. All the measuring comes once from /api/essays/{id}/table (no AI needed); everything after is worked
+// out here, so moving a print never waits for the server.
+const LT = { data: null, loading: null, sel: null, drag: null, big: null, marks: {} };
+const LT_SCALE_H = { wide: 1, full: 0.72, medium: 0.48, close: 0.26 };
+const LT_SCALE = { wide: "wide", full: "full-length", medium: "medium", close: "close-up" };
+const LT_BLANK = { scale: "medium", sure: false, people: 0, busy: false, bright: 0.45, accent: null, z: 0, opener: 0, time: "", shoot: "" };
+const ltP = (id) => (LT.data && LT.data.photos[id]) || LT_BLANK;
+const ltT = (a, b) => { const v = LT.data && LT.data.T[a + "-" + b]; return v ? v[0] : 0.5; };
+const ltWhy = (a, b) => { const v = LT.data && LT.data.T[a + "-" + b]; return v ? v[1] : ""; };
+const ltSim = (a, b) => LT.data ? (LT.data.sim[a + "-" + b] || LT.data.sim[b + "-" + a] || 0) : 0;
+const ltAi = (id) => LT.data && LT.data.ai[id];
+const ltLight = (p) => p.bright < 0.35 ? "dark" : p.bright > 0.6 ? "bright" : "mid";
+const ltImg = (id) => `/api/essays/thumb/${id}?v=${PICV}`;
+const ltIds = () => ES.photos.map(p => p.id);
+const ltIn = (id) => ES.photos.some(p => p.id === id);
+const ltPhoto = (id) => ES.photos.find(p => p.id === id);
+const ltTableIds = () => LT.data ? LT.data.pool.filter(id => !ltIn(id)) : [];
+const ltDate = (s) => { const d = s ? new Date(s.slice(0, 19)) : null; return d && !isNaN(d) ? d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : ""; };
+const ltMini = (ids) => `<span class="ltMini">${ids.map(id => `<img src="${ltImg(id)}" alt="">`).join("")}</span>`;
+const ltNeedsLoad = () => !!ES.id && (!LT.data || LT.data.essay !== ES.id || !ltIds().every(id => LT.data.photos[id]));
+async function ltLoad() {                         // only when the essay changes or holds a photo not measured yet
+  const id = ES.id, key = id + ":" + ltIds().slice().sort().join(",");
+  if (!ltNeedsLoad() || LT.loading === key) return;
+  if (LT.data && LT.data.essay !== id) LT.data = null;
+  LT.loading = key;
+  try {
+    const d = await (await api(`/api/essays/${id}/table`)).json();
+    if (ES.id !== id) return;
+    d.essay = id; LT.data = d;
+    esRender();
+  } catch (e) { if (ES.id === id) $("ltTable").innerHTML = `<div class="msg">Couldn't measure the photos: ${esc(e.message)}</div>`; }
+  finally { if (LT.loading === key) LT.loading = null; }
+}
+// --- the guide's sums
+function ltCloser(id, first) {
+  const p = ltP(id); let v = 0.8 * p.z + (p.busy ? 0 : 0.5);
+  const s = first != null && first !== id ? ltSim(first, id) : 0;
+  if (s >= 0.6 && s < 0.9) v += 0.6;
+  return v;
+}
+function ltGain(id, k, o) {                       // what putting `id` at position k of order o does
+  const a = o[k - 1], b = o[k]; let g = 0;
+  if (a != null) g += ltT(a, id);
+  if (b != null) g += ltT(id, b);
+  if (a != null && b != null) g -= ltT(a, b);
+  if (a == null && b != null) g += 0.25 * (ltP(id).opener - ltP(b).opener);
+  if (b == null && a != null) g += 0.2 * (ltCloser(id, o[0]) - ltCloser(a, o[0]));
+  return g;
+}
+function ltPlaces(id, n = 3) {
+  const o = ltIds().filter(x => x !== id), out = [];
+  for (let k = 0; k <= o.length; k++) out.push({ k, g: ltGain(id, k, o), a: o[k - 1], b: o[k], o });
+  return out.sort((x, y) => y.g - x.g).slice(0, n);
+}
+const ltPlaceText = (pl) => pl.a == null ? "first, as the opener" : pl.b == null ? `last, after ${pl.o.indexOf(pl.a) + 1}` : `between ${pl.o.indexOf(pl.a) + 1} and ${pl.o.indexOf(pl.b) + 1}`;
+function ltJoin(a, b) {
+  const v = ltT(a, b);
+  if (v <= -1) return "dup";
+  if (v >= 0.86 && !/gentle step/.test(ltWhy(a, b))) return "strong";
+  if (v < 0.35) return "weak";
+  return "ok";
+}
+function ltRuns(o) {                              // three or more of the same (sure) shot size in a row
+  const out = []; let s = 0;
+  for (let k = 1; k <= o.length; k++) {
+    if (k < o.length && ltP(o[k]).scale === ltP(o[s]).scale) continue;
+    if (k - s >= 3 && ltP(o[s]).sure !== false) out.push([s, k - 1]);
+    s = k;
+  }
+  return out;
+}
+// --- pairs: two prints clipped together (`pairWith` on the first = the second's id). They move as one, face each
+// other in Spreads and the book PDF, and play side by side in the slideshow. Clipping saves the pair as good; pulling
+// one away (both still in the essay) saves it as not a pair, so Pyro Lab stops suggesting it.
+function ltNormalise() {                          // partners stay side by side; never a chain of three
+  const byId = new Map(ES.photos.map(p => [p.id, p])), seconds = new Set(), firsts = new Set();
+  for (const p of ES.photos) {
+    if (seconds.has(p.id)) { p.pairWith = null; continue; }
+    const q = p.pairWith != null ? byId.get(p.pairWith) : null;
+    if (!q || q === p || seconds.has(q.id) || firsts.has(q.id)) { p.pairWith = null; continue; }
+    seconds.add(q.id); firsts.add(p.id); q.pairWith = null;
+  }
+  const out = [];
+  for (const p of ES.photos) { if (seconds.has(p.id)) continue; out.push(p); if (p.pairWith != null) out.push(byId.get(p.pairWith)); }
+  ES.photos = out;
+}
+const ltPartner = (id) => { const p = ltPhoto(id); if (p && p.pairWith != null) return p.pairWith; const f = ES.photos.find(x => x.pairWith === id); return f ? f.id : null; };
+const ltUnit = (id) => { const p = ltPhoto(id); if (p && p.pairWith != null) return [id, p.pairWith]; const f = ES.photos.find(x => x.pairWith === id); return f ? [f.id, id] : [id]; };
+const ltPairKey = (a, b) => Math.min(a, b) + "-" + Math.max(a, b);
+const ltPairKeys = () => new Set(ES.photos.filter(p => p.pairWith != null).map(p => ltPairKey(p.id, p.pairWith)));
+const ltPairCount = () => ES.photos.filter(p => p.pairWith != null).length;
+function ltPairWhy(a, b) {
+  const k = ltPairKey(a, b), hit = LT.data && LT.data.pairs.find(x => ltPairKey(x[0], x[1]) === k);
+  const w = ltWhy(a, b) || ltWhy(b, a);
+  return hit ? hit[2] : w && !/gentle step|change of pace/.test(w) ? w : "your pair";
+}
+function ltMark(key, verdict) {
+  const [a, b] = key.split("-").map(Number); LT.marks[key] = verdict;
+  api("/api/pairs/mark", esJSON({ a, b, verdict })).catch(() => {});
+}
+function ltMarkPairs(before, undoing = false) {
+  const after = ltPairKeys(), ids = new Set(ltIds());
+  for (const k of after) if (!before.has(k)) ltMark(k, "good");
+  for (const k of before) if (!after.has(k)) {
+    const [a, b] = k.split("-").map(Number);
+    if (undoing) ltMark(k, null); else if (ids.has(a) && ids.has(b)) ltMark(k, "bad");
+  }
+}
+function ltPairIdeas() {                          // table print → its best partner among the essay's unpaired prints
+  const out = new Map(); if (!LT.data) return out;
+  const inE = new Set(ltIds()), paired = new Set(ES.photos.flatMap(p => p.pairWith != null ? [p.id, p.pairWith] : []));
+  for (const [a, b, reason, score, mark] of LT.data.pairs) {
+    const k = ltPairKey(a, b); if ((LT.marks[k] || mark) === "bad") continue;
+    const t = inE.has(a) && !inE.has(b) ? b : inE.has(b) && !inE.has(a) ? a : null; if (t == null) continue;
+    const e = t === a ? b : a; if (paired.has(e)) continue;
+    if (!out.has(t) || out.get(t).score < score) out.set(t, { partner: e, reason, score });
+  }
+  return new Map([...out].sort((x, y) => y[1].score - x[1].score).slice(0, 5));
+}
+function ltPartnersOf(id, n = 2) {                // good partners for one print, from the essay or the table
+  if (!LT.data) return [];
+  const paired = new Set(ES.photos.flatMap(p => p.pairWith != null ? [p.id, p.pairWith] : []));
+  return LT.data.pairs.filter(x => (x[0] === id || x[1] === id) && (LT.marks[ltPairKey(x[0], x[1])] || x[4]) !== "bad")
+    .map(x => ({ partner: x[0] === id ? x[1] : x[0], reason: x[2], score: x[3] })).filter(x => !paired.has(x.partner))
+    .sort((a, b) => b.score - a.score).slice(0, n);
+}
+// --- changes: one undo step each, saved straight away
+function ltChange(fn, msg) {
+  const before = ltPairKeys(); esPushUndo(); fn(); ltNormalise(); ltMarkPairs(before);
+  esRender(true); esSave(); if (msg) status(typeof msg === "function" ? msg() : msg);
+}
+function ltNewPhoto(id) {
+  const p = ltP(id);
+  return { id, locked: false, title: "", name: p.name || String(id), image: p.image, online: p.online, why: p.why || [], time: p.time, scale: p.scale, pairWith: null };
+}
+const ltNo = (id) => ltIds().indexOf(id) + 1;
+const LT_LOCKED = "That print is locked. Unlock it first (🔓 or L).";
+function ltAdd(id, k) {
+  k = Math.max(0, Math.min(k, ES.photos.length));
+  ltChange(() => { ES.photos = ES.photos.filter(p => p.id !== id); ES.photos.splice(k, 0, ltNewPhoto(id)); LT.sel = id; }, () => `Added as no. ${ltNo(id)}. ⌘Z takes it back out`);
+  ltScrollToSel();
+}
+function ltRemove(id, both = false) {
+  const ids = both ? ltUnit(id) : [id];
+  if (!ids.every(ltIn)) return;
+  if (ids.some(x => ltPhoto(x).locked)) return status(LT_LOCKED);
+  ltChange(() => { ES.photos = ES.photos.filter(x => !ids.includes(x.id)); }, ids.length > 1 ? "Both prints of the pair are back on the table. ⌘Z puts them back" : "Back on the table. ⌘Z puts it back");
+}
+function ltMoveUnit(ids, k, unclip = false) {     // k = place in the order without these prints
+  if (ids.some(x => ltPhoto(x).locked)) return status(LT_LOCKED);
+  ltChange(() => {
+    const ps = ids.map(ltPhoto);
+    if (unclip) ES.photos.forEach(p => { if (ids.includes(p.id) || ids.includes(p.pairWith)) p.pairWith = null; });
+    ES.photos = ES.photos.filter(p => !ids.includes(p.id));
+    ES.photos.splice(Math.max(0, Math.min(k, ES.photos.length)), 0, ...ps); LT.sel = ids[0];
+  }, () => unclip ? `Moved to no. ${ltNo(ids[0])}, unclipped from its pair` : `Moved to no. ${ltNo(ids[0])}`);
+  ltScrollToSel();
+}
+function ltMove(id, k) {
+  const u = ltUnit(id); if (ltIds().indexOf(u[0]) === k) return;
+  ltMoveUnit(u, k);
+}
+function ltStep(id, dir) {                        // ← → : one place, a pair moving as one
+  const u = ltUnit(id), o = ltIds(), from = o.indexOf(u[0]);
+  if (dir > 0) { const after = o[from + u.length]; if (after != null) ltMoveUnit(u, from + ltUnit(after).length); }
+  else { const before = o[from - 1]; if (before != null) ltMoveUnit(u, from - ltUnit(before).length); }
+}
+function ltClip(moving, target, side) {           // put `moving` beside `target` and clip them together
+  if (moving === target) return;
+  const tp = ltPhoto(target); if (!tp) return;
+  if (ltPartner(target) != null && ltPartner(target) !== moving) return status("That print is already in a pair. Unclip it first.");
+  if ((ltPhoto(moving) || {}).locked) return status(LT_LOCKED);
+  ltChange(() => {
+    const m = ltPhoto(moving) || ltNewPhoto(moving);
+    ES.photos.forEach(p => { if (p.pairWith === moving || p.id === moving) p.pairWith = null; });
+    tp.pairWith = null;
+    ES.photos = ES.photos.filter(p => p.id !== moving);
+    const t = ES.photos.indexOf(tp);
+    ES.photos.splice(side === "left" ? t : t + 1, 0, m);
+    if (side === "left") m.pairWith = target; else tp.pairWith = moving;
+    LT.sel = moving;
+  }, () => `📎 Clipped no. ${ltNo(ltUnit(target)[0])} and ${ltNo(ltUnit(target)[1])} together: ${ltPairWhy(moving, target)}. ⌘Z unclips`);
+  ltScrollToSel();
+}
+function ltUnclip(id) {
+  const u = ltUnit(id); if (u.length < 2) return;
+  ltChange(() => { ltPhoto(u[0]).pairWith = null; }, "Unclipped. Pyro Lab won't suggest this pair again (⌘Z clips them back)");
+}
+function ltPairNext(id) {                         // P: clip to the next print, or unclip
+  if (ltPartner(id) != null) return ltUnclip(id);
+  const o = ltIds(), k = o.indexOf(id), next = o[k + 1];
+  if (next == null) return status("The last print has nothing after it to pair with.");
+  if (ltPartner(next) != null) return status(`No. ${k + 2} is already in a pair.`);
+  ltChange(() => { ltPhoto(id).pairWith = next; }, () => `📎 Clipped no. ${k + 1} and ${k + 2} together: ${ltPairWhy(id, next)}`);
+}
+async function ltGrade(id) {
+  try {
+    const st = await (await api("/api/library/grade", esJSON({ photo_ids: [id], label: (ltPhoto(id) || ltP(id)).name || "Essay photo" }))).json();
+    setTab("grade"); await loadState(st);
+  } catch (e) { status(e.message, true); }
+}
+function ltLock(id) {
+  const p = ltPhoto(id); if (!p) return;
+  ltChange(() => { p.locked = !p.locked; }, p.locked ? "Unlocked" : "Locked: Arrange and dragging won't move it");
+}
+function ltSelect(id) {
+  LT.sel = id; ltRenderRibbon(); ltRenderSel();
+  document.querySelectorAll(".ltPrint[data-id]").forEach(el => el.classList.toggle("sel", +el.dataset.id === id));
+}
+function ltScrollToSel() { requestAnimationFrame(() => { const el = document.querySelector(`#esBoard .ltPrint[data-id="${LT.sel}"]`); if (el) el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" }); }); }
+// --- drawing
+function ltPrint(id, where) {
+  const p = ltP(id), d = document.createElement("div"), ph = ltPhoto(id);
+  d.className = "ltPrint"; d.dataset.id = id;
+  if (LT.sel === id) d.classList.add("sel");
+  const ai = ltAi(id);
+  if ((ai && ai.verdict === "cut") || p.z < -1.2) d.classList.add("flag");
+  d.innerHTML = `<img src="${ltImg(id)}" draggable="false" alt="">`;
+  if (where === "essay") {
+    const k = ES.photos.indexOf(ph), n = ES.photos.length;
+    if (ph.locked) d.classList.add("locked");
+    d.insertAdjacentHTML("beforeend", `<span class="num">${k + 1}</span><span class="ttl" title="Click to give it a title (Tab goes to the next one)">${esc(ph.title || "")}</span>
+      <span class="tag">${k === 0 ? "opener" : k === n - 1 && n > 1 ? "closer" : ""}</span>
+      <button class="lk" title="${ph.locked ? "Unlock" : "Lock in place"} (L)">${ph.locked ? "🔓" : "🔒"}</button><button class="x" title="Back to the table (Delete)">✕</button>`);
+    d.querySelector(".x").onpointerdown = (e) => { e.stopPropagation(); ltRemove(id); };
+    d.querySelector(".lk").onpointerdown = (e) => { e.stopPropagation(); ltLock(id); };
+    d.querySelector(".ttl").onpointerdown = (e) => { e.stopPropagation(); };
+    d.querySelector(".ttl").onclick = (e) => { e.stopPropagation(); ltEditTitle(id); };
+  }
+  const why = ph && ph.why && ph.why.length ? ph.why : p.why || [];
+  d.title = [ltDate(p.time), p.shoot].filter(Boolean).join(" · ") + (why.length ? "\nChosen because: " + why.join(", ") : "");
+  d.addEventListener("pointerdown", (e) => ltStartDrag(e, id, where));
+  d.addEventListener("contextmenu", (e) => ltMenu(e, id, where));
+  d.addEventListener("dblclick", (e) => { if (!e.target.closest("button, input, .ttl")) ltOpenBig(id); });
+  return d;
+}
+function ltEditTitle(id) {                        // write the title on the print's border; Tab goes on to the next
+  const el = document.querySelector(`#esBoard .ltPrint[data-id="${id}"]`), ph = ltPhoto(id);
+  if (!el || !ph) return;
+  ltSelect(id);
+  const inp = document.createElement("input"); inp.className = "ttlIn"; inp.value = ph.title || ""; inp.placeholder = "Title";
+  el.appendChild(inp); inp.focus(); inp.select();
+  let done = false;
+  const finish = (save, step) => {
+    if (done) return; done = true;
+    const v = inp.value.trim();
+    if (save && v !== (ph.title || "")) { esPushUndo(); ph.title = v; esSave(); }
+    inp.remove(); el.querySelector(".ttl").textContent = ph.title || "";
+    if (step) {
+      const k = ES.photos.indexOf(ph) + step;
+      if (k >= 0 && k < ES.photos.length) { ltEditTitle(ES.photos[k].id); ltScrollToSel(); }
+    }
+  };
+  inp.addEventListener("pointerdown", (e) => e.stopPropagation());
+  inp.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.key === "Enter") { e.preventDefault(); finish(true); }
+    else if (e.key === "Escape") { e.preventDefault(); finish(false); }
+    else if (e.key === "Tab") { e.preventDefault(); finish(true, e.shiftKey ? -1 : 1); }
+  });
+  inp.addEventListener("blur", () => finish(true));
+}
+function ltRects() { const r = {}; document.querySelectorAll("#esWork .ltPrint[data-id]").forEach(el => { r[el.dataset.id] = el.getBoundingClientRect(); }); return r; }
+function ltFlip(before) {                         // prints glide to their new places
+  document.querySelectorAll("#esWork .ltPrint[data-id]").forEach(el => {
+    const a = before[el.dataset.id]; if (!a) return;
+    const b = el.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
+    if (!dx && !dy) return;
+    el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" });
+  });
+}
+function ltRender(animate = false) {
+  const before = animate ? ltRects() : null;
+  $("ltRibbon").hidden = $("ltKey").hidden = $("ltSizeWrap").hidden = false;
+  ltRenderBoard(); ltRenderTable(); ltRenderRibbon(); ltRenderGuide();
+  if (before) ltFlip(before);
+  if (ltNeedsLoad()) ltLoad();
+}
+function ltRenderBoard(insertAt = null, without = [], clip = null) {
+  const skip = new Set(without), B = $("esBoard"), o = ltIds().filter(id => !skip.has(id));
+  B.className = ES.view === "wall" ? "ltWall" : "ltStrip"; B.innerHTML = "";
+  B.style.setProperty("--ph", ($("ltSize").value || 150) + "px");
+  B.classList.toggle("ltEmpty", !o.length && insertAt == null);
+  const chap = o.length > 20 ? Math.round(o.length / 2) : -1;
+  const ins = () => B.appendChild(Object.assign(document.createElement("div"), { className: "ltInsert" }));
+  let k = 0;
+  while (k < o.length) {
+    const id = o[k], ph = ltPhoto(id), two = ph.pairWith != null && o[k + 1] === ph.pairWith;
+    if (insertAt === k) ins();
+    if (k > 0 && chap >= k && chap < k + (two ? 2 : 1)) B.appendChild(Object.assign(document.createElement("div"), { className: "ltChapter", title: "A natural break: half way" }));
+    const cell = document.createElement("div"); cell.className = "ltCell";
+    if (k > 0 && insertAt !== k) {
+      const a = o[k - 1], j = document.createElement("div"), kind = LT.data ? ltJoin(a, id) : "ok", at = k;
+      j.className = "ltJoint " + kind + (ES.gap === k ? " gap" : "");
+      const txt = !LT.data ? "" : kind === "dup" ? "⚠ almost the same picture side by side" : ltWhy(a, id);
+      j.innerHTML = `<i></i>${txt ? `<span class="why">${esc(txt)}</span>` : ""}`;
+      j.title = "Click to see photos that would fit here";
+      j.onclick = () => { ES.gap = at; esPanel("fill"); ltRenderBoard(); };
+      cell.appendChild(j);
+    }
+    let el;
+    if (two) {
+      el = document.createElement("div"); el.className = "ltPair";
+      const c = document.createElement("span"); c.className = "clip"; c.textContent = "📎";
+      c.title = `A pair: ${ltPairWhy(id, o[k + 1])}\nDrag the clip to move both · click it to unclip`;
+      c.addEventListener("pointerdown", (e) => { e.stopPropagation(); ltStartDrag(e, id, "essay", true); });
+      el.append(c, ltPrint(id, "essay"), ltPrint(o[k + 1], "essay"));
+    } else el = ltPrint(id, "essay");
+    el.dataset.unit = k; el.dataset.n = two ? 2 : 1;
+    cell.appendChild(el); B.appendChild(cell);
+    k += two ? 2 : 1;
+  }
+  if (insertAt === o.length) ins();
+  if (clip) { const t = B.querySelector(`.ltPrint[data-id="${clip.id}"]`); if (t) t.classList.add(clip.side === "left" ? "clipL" : "clipR"); }
+  const n = ES.photos.length, np = ltPairCount();
+  $("ltCount").innerHTML = `<b style="color:var(--text)">The essay</b> · ${n} frame${n === 1 ? "" : "s"}` + (np ? ` · ${np} pair${np > 1 ? "s" : ""}` : "") + (ES.target ? ` · aiming for ${ES.target}` : "") +
+    `<span class="ltTip"> · drop on a print's edge to pair · right-click for more</span>`;
+}
+function ltRenderTable() {
+  const tb = $("ltTable");
+  if (!LT.data) { tb.innerHTML = `<div class="msg">Laying out the prints… The first time, the app measures every photo you chose (up to a minute for a big selection).</div>`; $("ltTCount").textContent = ""; return; }
+  const ids = ltTableIds(), s = $("ltSort").value, P = ltP;
+  const fit = Object.fromEntries(ids.map(id => [id, ES.photos.length ? ltPlaces(id, 1)[0].g : 0]));
+  const cut = Object.values(fit).sort((a, b) => b - a)[7];
+  const by = {
+    fit: (a, b) => fit[b] + 0.3 * P(b).z - fit[a] - 0.3 * P(a).z,
+    strong: (a, b) => P(b).z - P(a).z,
+    time: (a, b) => (P(a).time || "").localeCompare(P(b).time || ""),
+    scale: (a, b) => LT_SCALE_H[P(b).scale] - LT_SCALE_H[P(a).scale] || P(b).z - P(a).z,
+    shoot: (a, b) => (P(a).shoot || "").localeCompare(P(b).shoot || "") || (P(a).time || "").localeCompare(P(b).time || ""),
+  }[s] || ((a, b) => 0);
+  tb.innerHTML = ids.length ? "" : `<div class="msg">Every photo you chose is in the essay. Drag a print down here to take it out.</div>`;
+  const ideas = ltPairIdeas();
+  ids.sort(by).forEach(id => {
+    const el = ltPrint(id, "table"), idea = ideas.get(id);
+    if (idea) {
+      el.insertAdjacentHTML("beforeend", `<span class="fit pair" title="${esc(idea.reason)}\nClick to clip it to no. ${ltNo(idea.partner)}">📎 pairs with ${ltNo(idea.partner)}</span>`);
+      const t = el.querySelector(".fit"); t.onpointerdown = (e) => e.stopPropagation(); t.onclick = (e) => { e.stopPropagation(); ltClip(id, idea.partner, "right"); };
+    } else if (cut != null && fit[id] >= cut && fit[id] > 0.3) {
+      const pl = ltPlaces(id, 1)[0];
+      const where = pl.a == null ? "opens" : pl.b == null ? `closes after ${pl.o.indexOf(pl.a) + 1}` : `fits ${pl.o.indexOf(pl.a) + 1} → ${pl.o.indexOf(pl.b) + 1}`;
+      el.insertAdjacentHTML("beforeend", `<span class="fit" title="${esc(pl.a != null ? ltWhy(pl.a, id) : ltWhy(id, pl.b))}">${where}</span>`);
+    }
+    tb.appendChild(el);
+  });
+  $("ltTCount").textContent = `${ids.length} of the ${LT.data.pool.length} you chose`;
+}
+function ltRenderRibbon() {
+  const r = $("ltRibbon"), o = ltIds(); r.innerHTML = "";
+  if (ES.view === "spreads") return;
+  const rs = LT.data ? ltRuns(o) : [], bad = new Set();
+  rs.forEach(([a, b]) => { for (let k = a; k <= b; k++) bad.add(k); });
+  o.forEach((id, k) => {
+    const p = ltP(id), d = document.createElement("div");
+    d.className = "b" + (LT.sel === id ? " sel" : "") + (bad.has(k) ? " runbad" : "");
+    d.style.height = (10 + 50 * (LT_SCALE_H[p.scale] || 0.48)) + "px";
+    if (LT.data) d.classList.add("pt-" + (p.accent || "none"), "lt-" + ltLight(p));
+    d.title = `${k + 1}: ${LT_SCALE[p.scale] || ""}${p.sure === false ? " (not sure)" : ""}, ${p.accent || "no strong"} colour, ${ltLight(p) === "mid" ? "mid-tone" : ltLight(p)}`;
+    d.onclick = () => { ltSelect(id); ltScrollToSel(); };
+    r.appendChild(d);
+  });
+  if (!LT.data || !o.length) { $("ltKey").innerHTML = ""; return; }
+  const used = [...new Set(o.map(id => ltP(id).accent || "none"))];
+  const sw = (cls, label) => `<span class="k"><i class="sw ${cls}"></i>${label}</span>`;
+  $("ltKey").innerHTML = `<span class="k"><b style="color:var(--text)">Rhythm</b>&nbsp;· height = shot size (tall = wide view, short = close-up)</span><span class="sep"></span>` +
+    used.map(a => sw("pt-" + a, a === "none" ? "no strong colour" : a)).join("") + `<span class="sep"></span>` +
+    sw("lt-bright", "bright") + sw("lt-mid", "mid-tone") + sw("lt-dark", "dark") +
+    (rs.length ? `<span class="sep"></span><span class="k"><i class="sw" style="height:4px;background:#f0a95a"></i>same shot size 3+ in a row</span>` : "");
+}
+function ltRenderGuide() {
+  const o = ltIds(), n = o.length, C = [];
+  const add = (kind, html, btn) => C.push({ kind, html, btn });
+  const box = $("ltChecks");
+  $("ltMLen").textContent = n;
+  if (!LT.data) { $("ltMFlow").textContent = $("ltMPace").textContent = "–"; box.textContent = "Measuring the photos…"; ltRenderSel(); ltRenderIdeas(); ltRenderEditor(); return; }
+  const joins = o.slice(1).map((id, k) => ltT(o[k], id));
+  $("ltMFlow").textContent = joins.length ? Math.round(100 * joins.filter(v => v > -1).reduce((a, b) => a + b, 0) / joins.length) : "–";
+  const rs = ltRuns(o);
+  $("ltMPace").textContent = n > 2 ? (rs.length ? `${rs.length} run${rs.length > 1 ? "s" : ""}` : "varied") : "–";
+  if (!n) { box.textContent = "Drag prints from the table into the essay."; ltRenderSel(); ltRenderIdeas(); ltRenderEditor(); return; }
+  const P = ltP, num = (id) => o.indexOf(id) + 1;
+  // length
+  const t = ES.target;
+  if (n < 8) add("warn", `<b>${n} frames</b> is short for an essay. Most read best with 10–20.`);
+  else if (n > 20) add("warn", `<b>${n} frames</b>: past 20 a story can drag. Look for frames that say the same thing twice.`);
+  else add("good", `<b>${n} frames</b>${t && t !== n ? `, aiming for ${t}` : ""}.`);
+  // opener
+  const opRank = o.slice().sort((a, b) => P(b).opener - P(a).opener);
+  if (opRank.indexOf(o[0]) <= 2) add("good", `<b>Opener</b> ${ltMini([o[0]])} is one of the strongest ways in: ${P(o[0]).scale === "wide" ? "it sets the scene" : "clear subject, not too busy"}.`);
+  else add("warn", `<b>Opener</b> ${ltMini([o[0]])} is not one of your strongest ways in. ${ltMini([opRank[0]])} (no. ${num(opRank[0])}) would open more confidently.`,
+           { label: `Move no. ${num(opRank[0])} to the front`, fn: () => ltMove(opRank[0], 0) });
+  // closer
+  if (n > 1) {
+    const last = o[n - 1], bookend = ltSim(o[0], last) >= 0.6 && ltSim(o[0], last) < 0.9;
+    const bestCl = o.slice(1).sort((a, b) => ltCloser(b, o[0]) - ltCloser(a, o[0]))[0];
+    if (bestCl === last || ltCloser(last, o[0]) > ltCloser(bestCl, o[0]) - 0.3) add("good", `<b>Closer</b> ${ltMini([last])} ${bookend ? "echoes the opener, a clean bookend" : "is calm and strong enough to end on"}.`);
+    else add("warn", `<b>Closer</b> ${ltMini([last])} ends the story weakly. ${ltMini([bestCl])} (no. ${num(bestCl)}) would make a better last word${ltSim(o[0], bestCl) >= 0.6 ? " and echoes the opener" : ""}.`,
+             { label: `Move no. ${num(bestCl)} to the end`, fn: () => ltMove(bestCl, n - 1) });
+  }
+  // near-duplicates anywhere
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (ltSim(o[i], o[j]) >= 0.9) {
+    const weaker = P(o[i]).z < P(o[j]).z ? o[i] : o[j];
+    add("bad", `<b>${i + 1} and ${j + 1} are almost the same picture</b> ${ltMini([o[i], o[j]])}. Keep the stronger one.`,
+        { label: `Take out no. ${num(weaker)}`, fn: () => ltRemove(weaker) });
+  }
+  // weak joins, with a bridge from the table
+  const weak = o.slice(1).map((id, k) => ({ k: k + 1, a: o[k], b: id, v: ltT(o[k], id) })).filter(x => x.v < 0.35 && x.v > -1).sort((x, y) => x.v - y.v);
+  weak.slice(0, 3).forEach(w => {
+    const cand = ltTableIds().map(id => ({ id, g: ltT(w.a, id) + ltT(id, w.b) })).sort((x, y) => y.g - x.g)[0];
+    const bridge = cand && cand.g > 1.3;
+    add("warn", `<b>Abrupt step ${w.k} → ${w.k + 1}</b> ${ltMini([w.a, w.b])} (${esc(ltWhy(w.a, w.b))}).` + (bridge ? ` ${ltMini([cand.id])} from the table would bridge it: ${esc(ltWhy(w.a, cand.id))}, then ${esc(ltWhy(cand.id, w.b))}.` : ""),
+        bridge ? { label: "Put the bridge in", fn: () => ltAdd(cand.id, w.k) } : null);
+  });
+  if (!weak.length && n > 2) add("good", `<b>Every step reads smoothly.</b> No abrupt jumps between neighbours.`);
+  // pace
+  rs.forEach(([a, b]) => {
+    const sc = P(o[a]).scale, other = ltTableIds().filter(id => P(id).scale !== sc).map(id => ({ id, g: ltGain(id, a + 2, o) })).sort((x, y) => y.g - x.g)[0];
+    add("warn", `<b>${b - a + 1} ${LT_SCALE[sc]} frames in a row</b> (${a + 1}–${b + 1}). Break the run with a ${sc === "wide" ? "closer" : "wider"} view.` + (other ? ` ${ltMini([other.id])} would do it.` : ""),
+        other ? { label: `Slip it in after ${a + 2}`, fn: () => ltAdd(other.id, a + 2) } : null);
+  });
+  // what your AI editor wanted to cut
+  o.filter(id => ltAi(id) && ltAi(id).verdict && ltAi(id).verdict !== "keep").forEach(id =>
+    add(ltAi(id).verdict === "cut" ? "bad" : "info", `<b>Your editor said “${esc(ltAi(id).verdict)}”</b> to no. ${num(id)} ${ltMini([id])}: ${esc(ltAi(id).note || "")}`,
+        { label: "Take it out", fn: () => ltRemove(id) }));
+  // threads
+  const acc = {}; o.forEach(id => { if (P(id).accent) acc[P(id).accent] = (acc[P(id).accent] || 0) + 1; });
+  const top = Object.entries(acc).sort((a, b) => b[1] - a[1])[0];
+  if (top && top[1] >= Math.max(3, n * 0.4)) add("info", `<b>A ${top[0]} thread</b> runs through ${top[1]} of ${n} frames. It ties the essay together; spacing them out keeps it from feeling repetitive.`);
+  const np = ltPairCount();
+  if (np) add("info", `<b>${np} pair${np > 1 ? "s" : ""}</b> clipped together 📎. Pairs face each other in Spreads and the book, and play side by side in the slideshow.`);
+  else if (n > 3) {
+    const best = LT.data.pairs.filter(x => o.includes(x[0]) && o.includes(x[1]) && (LT.marks[ltPairKey(x[0], x[1])] || x[4]) !== "bad").sort((a, b) => b[3] - a[3])[0];
+    if (best) add("info", `<b>A pair?</b> ${ltMini([best[0], best[1]])} no. ${num(best[0])} and ${num(best[1])}: ${esc(best[2])}. Drop one on the other's edge to clip them together.`,
+                  { label: `Clip ${num(best[0])} and ${num(best[1])} together`, fn: () => ltClip(best[1], best[0], "right") });
+  }
+  const strong = o.slice(1).filter((id, k) => ltJoin(o[k], id) === "strong").length;
+  if (strong) add("good", `<b>${strong} strong rhyme${strong > 1 ? "s" : ""}</b> between neighbours (gold dots on the strip). Hover a dot to see why.`);
+  box.innerHTML = "";
+  C.forEach(c => {
+    const d = document.createElement("div"); d.className = "ltChk " + c.kind;
+    d.innerHTML = `<span class="d"></span><div class="t">${c.html}</div>`;
+    if (c.btn) { const b = document.createElement("button"); b.textContent = c.btn.label; b.onclick = c.btn.fn; d.querySelector(".t").append(document.createElement("br"), b); }
+    box.appendChild(d);
+  });
+  ltRenderSel(); ltRenderIdeas(); ltRenderEditor();
+}
+function ltRenderSel() {
+  const id = LT.sel, box = $("ltSel");
+  if (id == null || !(ltIn(id) || ltTableIds().includes(id))) { box.innerHTML = "Click a print to see what the app and your AI editor think of it, and where it would fit best."; return; }
+  const p = ltP(id), ph = ltPhoto(id), k = ph ? ES.photos.indexOf(ph) : -1, o = ltIds(), ai = ltAi(id);
+  const why = ph && ph.why && ph.why.length ? ph.why : p.why || [];
+  let h = `<img src="${ltImg(id)}" alt="" title="Double-click to see it large with its neighbours">
+    <div class="facts">${k >= 0 ? `<b style="color:var(--text)">No. ${k + 1} in the essay</b> · ` : "On the table · "}${[ltDate(p.time), esc(p.shoot || "")].filter(Boolean).join(" · ")}<br>
+    ${LT.data ? `${LT_SCALE[p.scale]}${p.people ? ` · ${p.people} ${p.people === 1 ? "person" : "people"}` : ""}${p.accent ? ` · ${p.accent} accent` : ""}${p.gesture ? ` · ${esc(p.gesture)}` : ""}
+    · ${p.z > 0.7 ? "one of the strongest" : p.z < -0.7 ? "one of the weaker" : "a solid frame"}` : ""}</div>`;
+  if (ai && ai.verdict) h += `<div class="ai ${esc(ai.verdict)}"><b>Editor: ${esc(ai.verdict)}.</b> ${esc(ai.note || "")}${ai.caption ? `<br><span class="small">Caption idea: “${esc(ai.caption)}”</span>` : ""}</div>`;
+  if (why.length) h += `<div class="small">Chosen because: ${esc(why.join(", "))}</div>`;
+  const partner = k >= 0 ? ltPartner(id) : null;
+  if (partner != null) h += `<div class="ai">📎 <b>Paired with no. ${ltNo(partner)}</b>: ${esc(ltPairWhy(id, partner))} <button id="ltSUnclip">Unclip</button></div>`;
+  else if (LT.data) {
+    const ps = ltPartnersOf(id).filter(x => ltIn(x.partner) || k >= 0);
+    if (ps.length) h += `<div style="margin-top:6px;font-size:12px;font-weight:600;color:var(--text)">Would pair well with</div>` +
+      ps.map((x, i) => `<div class="ltPlace"><span>${ltMini([x.partner])} ${ltIn(x.partner) ? `no. ${ltNo(x.partner)}` : "one on the table"} <span class="small">· ${esc(x.reason)}</span></span><button data-pair="${i}">Clip together</button></div>`).join("");
+    box._pairs = ps;
+  }
+  if (LT.data && k > 0) h += `<div class="small" style="margin-top:5px">← from no. ${k}: ${esc(ltWhy(o[k - 1], id))}</div>`;
+  if (LT.data && k >= 0 && k < o.length - 1) h += `<div class="small">→ to no. ${k + 2}: ${esc(ltWhy(id, o[k + 1]))}</div>`;
+  if (LT.data && o.length) {
+    h += `<div style="margin-top:8px;font-size:12px;font-weight:600;color:var(--text)">Where it would fit best</div>`;
+    ltPlaces(id).forEach(pl => {
+      const here = k >= 0 && pl.k === k;
+      h += `<div class="ltPlace"><span>${ltPlaceText(pl).replace(/^./, c => c.toUpperCase())} <span class="small">· ${esc(pl.a != null ? ltWhy(pl.a, id) : ltWhy(id, pl.b))}</span></span>
+        ${here ? `<span class="small">it's here</span>` : `<button data-k="${pl.k}">Put it here</button>`}</div>`;
+    });
+  }
+  h += `<div class="row">${k >= 0 ? `<button id="ltSLock">${ph.locked ? "Unlock" : "Lock in place"}</button><button id="ltSOut">Back to the table</button><button id="ltSTitle">Title…</button>`
+    : `<button id="ltSAdd" class="primary">Add where it fits best</button>`}<button id="ltSBig">See with neighbours</button></div>`;
+  box.innerHTML = h;
+  box.querySelector("img").ondblclick = () => ltOpenBig(id);
+  box.querySelectorAll(".ltPlace button[data-k]").forEach(b => b.onclick = () => { const kk = +b.dataset.k; k >= 0 ? ltMove(id, kk) : ltAdd(id, kk); });
+  box.querySelectorAll(".ltPlace button[data-pair]").forEach(b => b.onclick = () => {
+    const x = box._pairs[+b.dataset.pair];
+    if (k < 0) ltClip(id, x.partner, "right");                 // a table print goes beside its essay partner
+    else if (!ltIn(x.partner) || !ltPhoto(x.partner).locked) ltClip(x.partner, id, "right");
+    else ltClip(id, x.partner, "right");
+  });
+  if ($("ltSUnclip")) $("ltSUnclip").onclick = () => ltUnclip(id);
+  if ($("ltSLock")) $("ltSLock").onclick = () => ltLock(id);
+  if ($("ltSOut")) $("ltSOut").onclick = () => ltRemove(id);
+  if ($("ltSTitle")) $("ltSTitle").onclick = () => { if (ES.view === "spreads") { ES.view = "strip"; esRender(); } ltScrollToSel(); setTimeout(() => ltEditTitle(id), 80); };
+  if ($("ltSAdd")) $("ltSAdd").onclick = () => ltAdd(id, ES.photos.length ? ltPlaces(id, 1)[0].k : 0);
+  $("ltSBig").onclick = () => ltOpenBig(id);
+}
+function ltRenderIdeas() {
+  const box = $("ltIdeas"); box.innerHTML = "";
+  if (!LT.data) return;
+  const o = ltIds();
+  if (!o.length) { box.textContent = "Start the essay with a print or two, then ideas show here."; return; }
+  const out = ltTableIds().map(id => { const b = ltPlaces(id, 1)[0]; const ai = ltAi(id); return { id, ...b, score: b.g + 0.4 * ltP(id).z + (ai && ai.verdict === "cut" ? -2 : 0) }; })
+    .sort((a, b) => b.score - a.score).slice(0, 4);
+  out.forEach(x => {
+    const d = document.createElement("div"); d.className = "ltIdea";
+    d.innerHTML = `<img src="${ltImg(x.id)}" alt=""><div class="t"><b>Add ${ltPlaceText(x)}</b><br>${esc(x.a != null ? ltWhy(x.a, x.id) : ltWhy(x.id, x.b))}${ltP(x.id).z > 0.7 ? ", and it's one of your strongest" : ""}</div><button>Try it</button>`;
+    d.querySelector("img").onclick = () => ltSelect(x.id);
+    d.querySelector("button").onclick = () => ltAdd(x.id, x.k);
+    box.appendChild(d);
+  });
+  if (o.length > 8) {                             // and one to take out: the weakest frame that also joins badly
+    const w = o.map((id, k) => ({ id, k, v: ltP(id).z + (k > 0 ? ltT(o[k - 1], id) : 0.5) + (k < o.length - 1 ? ltT(id, o[k + 1]) : 0.5) - (k > 0 && k < o.length - 1 ? ltT(o[k - 1], o[k + 1]) : 0) }))
+      .filter(x => !ltPhoto(x.id).locked).sort((a, b) => a.v - b.v)[0];
+    if (w) {
+      const ai = ltAi(w.id), d = document.createElement("div"); d.className = "ltIdea";
+      d.innerHTML = `<img src="${ltImg(w.id)}" alt=""><div class="t"><b>Take out no. ${w.k + 1}?</b><br>${ai && ai.verdict && ai.verdict !== "keep" ? `Your editor said “${esc(ai.verdict)}”. ` : ""}${w.k > 0 && w.k < o.length - 1 ? `Without it, ${w.k} → ${w.k + 1} reads: ${esc(ltWhy(o[w.k - 1], o[w.k + 1]))}.` : "The essay is tighter without it."}</div><button>Try it</button>`;
+      d.querySelector("img").onclick = () => ltSelect(w.id);
+      d.querySelector("button").onclick = () => ltRemove(w.id);
+      box.appendChild(d);
+    }
+  }
+}
+function ltRenderEditor() {
+  const r = LT.data && LT.data.review, has = !!(r && r.overall);
+  $("ltEdWrap").hidden = false;
+  $("ltEdWrap").querySelector("h4").textContent = has ? "Your AI editor said" : "AI editor";
+  $("ltEditor").innerHTML = has
+    ? `<p>${esc(r.overall)}</p>${r.opening ? `<p><b>Opening.</b> ${esc(r.opening)}</p>` : ""}${r.ending ? `<p><b>Ending.</b> ${esc(r.ending)}</p>` : ""}
+       ${(r.titles || []).length ? `<p><b>Title ideas.</b></p><div class="ltTitles">${r.titles.map((t, k) => `<div class="irow"><span>${esc(t)}</span><button data-t="${k}" class="pubOnly">Use</button></div>`).join("")}</div>` : ""}
+       ${r.intro ? `<p><b>Intro draft.</b> ${esc(r.intro)}</p><div class="irow pubOnly"><button id="ltUseIntro">Use as website intro</button></div>` : ""}
+       <p class="small">Written for the order on ${esc(ltDate(r.at || ""))}; numbers in it may have moved since.</p>
+       <div class="irow"><button id="ltAskAI">Full review · ask again…</button></div>`
+    : `<p>Claude can review the essay like a photobook editor: what works, the opening and the ending, and which photos to keep, think about or cut. You see the cost before anything is sent.</p>
+       <div class="irow"><button id="ltAskAI">Ask the AI editor…</button></div>`;
+  $("ltAskAI").onclick = () => esPanel("ai");
+  if (!has) return;
+  const id = ES.id;
+  $("ltEditor").querySelectorAll("button[data-t]").forEach(b => b.onclick = async () => {
+    await api(`/api/essays/${id}/ai/use`, esJSON({ field: "title", text: r.titles[+b.dataset.t] }));
+    $("esNote").textContent = "Title set for the website post (Finish → Story on your website)."; });
+  const ui = $("ltUseIntro"); if (ui) ui.onclick = async () => {
+    await api(`/api/essays/${id}/ai/use`, esJSON({ field: "intro", text: r.intro }));
+    $("esNote").textContent = "Intro set for the website post (Finish → Story on your website): edit it there."; };
+}
+// A new (or freshly opened) AI review: the side panel's notes, verdicts and ideas follow it at once.
+function ltTakeReview(id, rv) {
+  if (!LT.data || LT.data.essay !== id) return;
+  const same = LT.data.review && LT.data.review.at === rv.at;
+  LT.data.review = { overall: rv.overall, opening: rv.opening, ending: rv.ending, at: rv.at, titles: rv.titles || [], intro: rv.intro || "" };
+  LT.data.ai = Object.fromEntries((rv.photos || []).filter(p => p.photo_id).map(p => [p.photo_id, { verdict: p.verdict, note: p.note, caption: p.caption }]));
+  if (!same) esRender(); else ltRenderEditor();
+}
+// --- dragging prints (pointer events on the window, so a print redrawn mid-drag can't leave a stuck ghost).
+// Drag a print to move it (out of its pair, if it was in one); drag a pair's 📎 to move both; drop a print on the
+// edge of another to clip them together.
+function ltStartDrag(e, id, from, whole = false) {
+  if (e.button !== 0 || e.target.closest("button, input")) return;
+  const el = whole ? e.target.closest(".ltPair") : e.currentTarget, r = el.getBoundingClientRect();
+  LT.drag = { id, from, el, whole, unit: whole ? ltUnit(id) : [id], sx: e.clientX, sy: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top, moved: false, ghost: null, target: null };
+  window.addEventListener("pointermove", ltOnMove); window.addEventListener("pointerup", ltOnUp); window.addEventListener("pointercancel", ltOnUp);
+}
+function ltClipTarget(x, y, d) {                  // over the outer edge of another print: clip to it
+  if (d.unit.length !== 1) return null;
+  const B = $("esBoard"), cur = d.target && d.target.clip;
+  const el = document.elementFromPoint(x, y), p = el && el.closest("#esBoard .ltPrint");
+  const pr = cur ? B.querySelector(`.ltPrint[data-id="${cur.id}"]`) : null;
+  if (pr && (!p || p === pr)) {                   // a little slack once it's showing, so it doesn't flicker
+    const r = pr.getBoundingClientRect(), f = (x - r.left) / r.width;
+    if (y >= r.top && y <= r.bottom && (cur.side === "left" ? f > -0.15 && f < 0.36 : f < 1.15 && f > 0.64)) return cur;
+  }
+  if (!p) return null;
+  const tid = +p.dataset.id; if (tid === d.id) return null;
+  const part = ltPartner(tid); if (part != null && part !== d.id) return null;
+  const r = p.getBoundingClientRect(), f = (x - r.left) / r.width;
+  return f < 0.22 ? { id: tid, side: "left" } : f > 0.78 ? { id: tid, side: "right" } : null;
+}
+function ltOnMove(e) {
+  const d = LT.drag; if (!d) return;
+  if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 5) return;
+  if (!d.moved) {
+    if (d.from === "essay" && d.unit.some(x => (ltPhoto(x) || {}).locked)) { LT.drag = null; ltEndListen(); return status(LT_LOCKED); }
+    d.moved = true;
+    const g = d.el.cloneNode(true); g.classList.add("ltGhost"); g.classList.remove("sel");
+    g.querySelectorAll("button, .fit").forEach(x => x.remove());
+    if (d.from === "table") { const h = parseFloat($("ltSize").value) || 150; g.querySelector("img").style.height = h + "px"; g.querySelector("img").style.maxWidth = (h * 1.6) + "px"; d.ox *= h / 96; d.oy *= h / 96; }
+    document.body.appendChild(g); d.ghost = g; d.el.classList.add("placeholder");
+  }
+  d.ghost.style.left = (e.clientX - d.ox) + "px"; d.ghost.style.top = (e.clientY - d.oy) + "px";
+  const zone = document.elementFromPoint(e.clientX, e.clientY), hint = $("ltHint"), B = $("esBoard");
+  const keep = (fn) => { const sl = B.scrollLeft, st = B.scrollTop; fn(); B.scrollLeft = sl; B.scrollTop = st; };
+  const without = d.from === "essay" ? d.unit : [];
+  if (zone && zone.closest("#esZone") && ES.view !== "spreads") {
+    const br = B.getBoundingClientRect();            // dragged towards an edge: scroll along
+    const dx = e.clientX - (d.lx ?? e.clientX), dy = e.clientY - (d.ly ?? e.clientY), far = Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 40;
+    d.lx = e.clientX; d.ly = e.clientY;
+    if (far && ES.view === "strip") { if (e.clientX < br.left + 50 && dx < 0) B.scrollLeft -= 14; else if (e.clientX > br.right - 50 && dx > 0) B.scrollLeft += 14; }
+    else if (far) { if (e.clientY < br.top + 30 && dy < 0) B.scrollTop -= 10; else if (e.clientY > br.bottom - 30 && dy > 0) B.scrollTop += 10; }
+    $("ltTable").classList.remove("dropping");
+    const clip = ltClipTarget(e.clientX, e.clientY, d);
+    if (clip) {
+      if (!d.target || !d.target.clip || d.target.clip.id !== clip.id || d.target.clip.side !== clip.side) { d.target = { clip }; keep(() => ltRenderBoard(null, without, clip)); }
+      hint.textContent = `📎 Pair with no. ${ltNo(clip.id)}` + (LT.data ? ` · ${ltPairWhy(d.id, clip.id)}` : "");
+      hint.style.borderLeftColor = "var(--accent)"; hint.style.display = "block";
+    } else {
+      const k = ltInsertIndex(e.clientX, e.clientY);
+      if (d.target !== k) { d.target = k; keep(() => ltRenderBoard(k, without)); }
+      const o = ltIds().filter(x => !d.unit.includes(x)), a = o[k], prev = o[k - 1], first = d.unit[0], last = d.unit[d.unit.length - 1];
+      const txt = prev == null && a == null ? "Start the essay" : prev == null ? `Opener · then ${ltWhy(last, a)}` : a == null ? `Closer · after ${ltWhy(prev, first)}` : `${ltWhy(prev, first)}  ·  then ${ltWhy(last, a)}`;
+      const g = ltGain(first, k, o);
+      const unclip = d.from === "essay" && !d.whole && ltPartner(d.id) != null;
+      hint.textContent = LT.data ? (unclip ? "Unclip and move · " : "") + (g > 0.6 ? "✦ good fit: " : g < 0 ? "⚠ " : "") + txt : "Put it here";
+      hint.style.borderLeftColor = g > 0.6 ? "var(--accent)" : g < 0 ? "#f0a95a" : "#777";
+      hint.style.display = "block";
+    }
+  } else {
+    if (d.target !== "out") {
+      d.target = "out"; keep(() => ltRenderBoard());
+      d.unit.forEach(x => { const el = document.querySelector(`#esBoard .ltPrint[data-id="${x}"]`); if (el) el.classList.add("placeholder"); });
+    }
+    const onTable = !!(zone && zone.closest("#ltTableWrap")) && d.from === "essay";
+    $("ltTable").classList.toggle("dropping", onTable);
+    hint.style.display = onTable ? "block" : "none"; hint.textContent = d.unit.length > 1 ? "Both back to the table" : "Back to the table"; hint.style.borderLeftColor = "#777";
+  }
+  hint.style.left = (e.clientX + 18) + "px"; hint.style.top = (e.clientY + 22) + "px";
+}
+function ltInsertIndex(x, y) {                     // the nearest gap between prints or pairs, in reading order
+  const els = [...document.querySelectorAll("#esBoard [data-unit]")];
+  if (!els.length) return 0;
+  const wall = ES.view === "wall";
+  for (const el of els) {
+    const r = el.getBoundingClientRect();
+    if (wall && y > r.bottom + 8) continue;
+    if (wall && y < r.top - 8) return +el.dataset.unit;
+    if (x < r.left + r.width / 2) return +el.dataset.unit;
+  }
+  const last = els[els.length - 1];
+  return +last.dataset.unit + +last.dataset.n;
+}
+function ltEndListen() { window.removeEventListener("pointermove", ltOnMove); window.removeEventListener("pointerup", ltOnUp); window.removeEventListener("pointercancel", ltOnUp); }
+function ltOnUp(e) {
+  const d = LT.drag; LT.drag = null; ltEndListen();
+  if (!d) return;
+  $("ltHint").style.display = "none"; $("ltTable").classList.remove("dropping");
+  if (!d.moved) { if (d.whole) ltUnclip(d.id); else ltSelect(d.id); return; }
+  d.ghost.remove();
+  const zone = document.elementFromPoint(e.clientX, e.clientY);
+  if (d.target && d.target.clip) ltClip(d.id, d.target.clip.id, d.target.clip.side);
+  else if (typeof d.target === "number") {
+    const k = d.target;
+    if (d.from === "essay") {
+      const unclip = !d.whole && ltPartner(d.id) != null;
+      if (!unclip && ltIds().indexOf(d.unit[0]) === k) return esRender();
+      ltMoveUnit(d.unit, k, unclip);
+    } else ltAdd(d.id, k);
+  } else if (zone && zone.closest("#ltTableWrap") && d.from === "essay") ltRemove(d.id, d.whole);
+  else esRender();
+}
+// --- right-click a print: everything you can do to it, with its key
+function ltMenu(e, id, where) {
+  e.preventDefault(); ltSelect(id);
+  const M = $("ltMenu"), inE = where === "essay", ph = ltPhoto(id), part = inE ? ltPartner(id) : null, idea = !inE ? ltPairIdeas().get(id) || ltPartnersOf(id, 1).filter(x => ltIn(x.partner))[0] : null;
+  const items = inE ? [
+    ["Title…", "Return", () => { if (ES.view === "spreads") { ES.view = "strip"; esRender(); } ltEditTitle(id); }],
+    ["See with neighbours", "Space", () => ltOpenBig(id)], null,
+    ["Find a replacement", "R", () => { ES.replaceId = id; esPanel("replace"); }],
+    [part != null ? "Unclip the pair" : "Pair with the next print", "P", () => ltPairNext(id)],
+    [ph.locked ? "Unlock" : "Lock in place", "L", () => ltLock(id)], null,
+    ["Open in Grade", "G", () => ltGrade(id)],
+    ["Back to the table", "⌫", () => ltRemove(id)],
+  ] : [
+    ["Add where it fits best", "Return", () => ltAdd(id, ES.photos.length ? ltPlaces(id, 1)[0].k : 0)],
+    idea ? [`Clip it to no. ${ltNo(idea.partner)} as a pair`, "P", () => ltClip(id, idea.partner, "right")] : null,
+    ["See it large", "Space", () => ltOpenBig(id)], null,
+    ["Open in Grade", "G", () => ltGrade(id)],
+  ];
+  M.innerHTML = "";
+  items.forEach(it => {
+    if (!it) { if (M.lastChild && M.lastChild.tagName !== "HR") M.appendChild(document.createElement("hr")); return; }
+    const b = document.createElement("div"); b.innerHTML = `<span>${esc(it[0])}</span><kbd>${it[1]}</kbd>`;
+    b.onclick = () => { ltMenuClose(); it[2](); }; M.appendChild(b);
+  });
+  M.hidden = false;
+  const r = M.getBoundingClientRect();
+  M.style.left = Math.min(e.clientX, innerWidth - r.width - 8) + "px"; M.style.top = Math.min(e.clientY, innerHeight - r.height - 8) + "px";
+}
+function ltMenuClose() { $("ltMenu").hidden = true; }
+document.addEventListener("pointerdown", (e) => { if (!$("ltMenu").hidden && !e.target.closest("#ltMenu")) ltMenuClose(); }, true);
+// --- one print large, with the prints either side
+const ltTableShown = () => [...document.querySelectorAll("#ltTable .ltPrint")].map(el => +el.dataset.id);
+function ltOpenBig(id) {
+  LT.big = id; const o = ltIds(), k = o.indexOf(id), B = $("ltBig"), tri = B.querySelector(".tri");
+  const prev = k > 0 ? o[k - 1] : null, next = k >= 0 && k < o.length - 1 ? o[k + 1] : null;
+  tri.classList.toggle("alone", k < 0);
+  tri.innerHTML = (prev ? `<img class="side" src="${ltImg(prev)}" data-id="${prev}" alt="">` : "") + `<img class="main" src="${ltImg(id)}" alt="">` + (next ? `<img class="side" src="${ltImg(next)}" data-id="${next}" alt="">` : "");
+  tri.querySelectorAll("img.side").forEach(im => im.onclick = (e) => { e.stopPropagation(); ltOpenBig(+im.dataset.id); });
+  const full = new Image();                          // the thumbnail first, then the full-size version once it's ready
+  full.onload = () => { const m = tri.querySelector("img.main"); if (LT.big === id && m) m.src = full.src; };
+  full.src = `/api/essays/${ES.id}/slide/${id}?v=${PICV}`;
+  const p = ltP(id), ph = ltPhoto(id), ai = ltAi(id), when = [ltDate(p.time), esc(p.shoot || "")].filter(Boolean).join(" · ");
+  let cap;
+  if (k >= 0) {
+    cap = `<b>No. ${k + 1} of ${o.length}</b>${ph.title ? ` · “${esc(ph.title)}”` : ""} · ${when}` +
+      (prev && LT.data ? `<br>← ${esc(ltWhy(prev, id))}` : "") + (next && LT.data ? `   ·   → ${esc(ltWhy(id, next))}` : "");
+    B.querySelector(".keys").textContent = "← → move through the essay · Esc closes";
+  } else {
+    const t = ltTableShown(), kt = t.indexOf(id), idea = ltPairIdeas().get(id);
+    let fit = "";
+    if (LT.data && o.length) {
+      const pl = ltPlaces(id, 1)[0];
+      fit = pl.a == null ? `Would open the essay: ${esc(ltWhy(id, pl.b))}` : pl.b == null ? `Would close it, after no. ${o.length}: ${esc(ltWhy(pl.a, id))}`
+          : `Fits best between no. ${pl.o.indexOf(pl.a) + 1} and ${pl.o.indexOf(pl.b) + 1}: ${esc(ltWhy(pl.a, id))}`;
+    }
+    cap = `<b>On the table</b>${kt >= 0 ? ` · ${kt + 1} of ${t.length}` : ""} · ${when}` + (fit ? `<br>${fit}` : "") +
+      (idea ? `<br>📎 Would pair with no. ${ltNo(idea.partner)}: ${esc(idea.reason)}` : "");
+    B.querySelector(".keys").textContent = "← → move through the table · Return adds it where it fits · Esc closes";
+  }
+  B.querySelector(".cap").innerHTML = cap + (ai && ai.note ? `<br><i>${esc(ai.note)}</i>` : "");
+  B.classList.add("on"); ltSelect(id);
+}
+function ltCloseBig() { $("ltBig").classList.remove("on"); LT.big = null; }
+$("ltBig").onclick = ltCloseBig;
+$("ltSort").onchange = () => { try { localStorage.setItem("fls.ltSort", $("ltSort").value); } catch (e) {} ltRenderTable(); };
+$("ltSize").oninput = () => { $("esBoard").style.setProperty("--ph", $("ltSize").value + "px"); try { localStorage.setItem("fls.ltSize." + ES.view, $("ltSize").value); } catch (e) {} };
+try { const v = localStorage.getItem("fls.ltSort"); if (v) $("ltSort").value = v; } catch (e) {}
+function ltSizeFor(view) { let v = null; try { v = localStorage.getItem("fls.ltSize." + view); } catch (e) {} $("ltSize").value = v || (view === "wall" ? 120 : 150); }
+document.addEventListener("keydown", (e) => {
+  if ($("essayView").hidden || SS.on || typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if ($("ltBig").classList.contains("on")) {
+    const inE = ltIds().includes(LT.big), o = inE ? ltIds() : ltTableShown(), k = o.indexOf(LT.big);
+    if (e.key === "Escape" || e.key === " ") { e.preventDefault(); ltCloseBig(); }
+    else if (e.key === "ArrowRight" && k >= 0 && k < o.length - 1) { e.preventDefault(); ltOpenBig(o[k + 1]); }
+    else if (e.key === "ArrowLeft" && k > 0) { e.preventDefault(); ltOpenBig(o[k - 1]); }
+    else if (e.key === "Enter" && !inE) { e.preventDefault(); const id = LT.big; ltCloseBig(); ltAdd(id, ES.photos.length ? ltPlaces(id, 1)[0].k : 0); }
+    return;
+  }
+  if (!$("fnSheet").hidden || !$("esSet").hidden) return;           // the Finish sheet / settings box have the keys
+  if (!$("ltMenu").hidden) { if (e.key === "Escape") ltMenuClose(); return; }
+  const id = LT.sel; if (id == null) return;
+  const k = ltIds().indexOf(id);
+  if (e.key === " ") { e.preventDefault(); ltOpenBig(id); }
+  else if ((e.key === "Delete" || e.key === "Backspace") && k >= 0) { e.preventDefault(); ltRemove(id); }
+  else if (e.key === "Enter" && k < 0 && ltTableIds().includes(id)) { e.preventDefault(); ltAdd(id, ES.photos.length ? ltPlaces(id, 1)[0].k : 0); }
+  else if (e.key.toLowerCase() === "l" && k >= 0) ltLock(id);
+  else if ((e.key.toLowerCase() === "t" || e.key === "Enter") && k >= 0 && ES.view !== "spreads") { e.preventDefault(); ltEditTitle(id); }
+  else if (e.key.toLowerCase() === "p" && k >= 0) ltPairNext(id);
+  else if (e.key.toLowerCase() === "p" && k < 0) { const x = ltPairIdeas().get(id); if (x) ltClip(id, x.partner, "right"); else status("No good partner for this one in the essay yet."); }
+  else if (e.key.toLowerCase() === "r" && k >= 0) { ES.replaceId = id; esPanel("replace"); }
+  else if (e.key.toLowerCase() === "g") ltGrade(id);
+  else if (e.key === "ArrowRight" && k >= 0) { e.preventDefault(); ltStep(id, 1); }
+  else if (e.key === "ArrowLeft" && k > 0) { e.preventDefault(); ltStep(id, -1); }
+  else if (e.key === "Escape") { ltSelect(null); }
+});
+document.querySelectorAll("#esTop .seg button").forEach(b => b.onclick = () => { ES.view = b.dataset.view; try { localStorage.setItem("fls.esView", ES.view); } catch (e) {} if (ES.view !== "spreads") ltSizeFor(ES.view); esRender(true); if (ES.view === "spreads") esTransitions(); });
+try { const v = localStorage.getItem("fls.esView"); if (["strip", "wall", "spreads"].includes(v)) ES.view = v; } catch (e) {}
+ltSizeFor(ES.view);
 try { const v = localStorage.getItem("fls.esStyle"); if (v && [...$("esStyle").options].some(o => o.value === v)) $("esStyle").value = v; } catch (e) {}
 $("esStyle").onchange = () => { try { localStorage.setItem("fls.esStyle", $("esStyle").value); } catch (e) {} };
 $("esArrange").onclick = async () => {
@@ -5011,17 +5896,24 @@ const SS = { on: false, i: 0, playing: true, timer: 0, idle: 0, token: 0, layer:
   speed: (() => { try { const v = localStorage.getItem("fls.ssSpeed"); return v === null ? 5 : +v; } catch (e) { return 5; } })(),
   caps: (() => { try { return localStorage.getItem("fls.ssCaps") !== "0"; } catch (e) { return true; } })() };
 const ssImgs = () => $("ssView").querySelectorAll(".ssImg");
-const ssUrl = (p) => `/api/essays/${ES.id}/slide/${p.id}?v=${SS.stamp}`;
+const ssUrl = (p) => `/api/essays/${ES.id}/slide/${p.id}?v=${SS.stamp}` + (p.pair ? `&pair=${p.pair}` : "");
 async function ssOpen(start = 0) {
   if (!ES.id || !ES.photos.length) return;
   await esSaveNow();                                   // the server must know the current order
-  Object.assign(SS, { on: true, photos: ES.photos.slice(), stamp: Date.now(), fromStart: start === 0, playing: SS.speed > 0 });
+  ltNormalise();
+  const slides = [];                                   // a pair is one slide, the two side by side
+  for (let k = 0; k < ES.photos.length; k++) {
+    const p = ES.photos[k], q = p.pairWith != null ? ES.photos[k + 1] : null;
+    if (q) { slides.push({ id: p.id, pair: q.id, title: [p.title, q.title].filter(Boolean).join("  ·  ") }); k++; }
+    else slides.push(p);
+  }
+  Object.assign(SS, { on: true, photos: slides, stamp: Date.now(), fromStart: start === 0, playing: SS.speed > 0 });
   api(`/api/essays/${ES.id}/slides/warm?start=${start}`, { method: "POST" }).catch(() => {});
   const v = $("ssView");
   v.hidden = false;
   ssImgs().forEach(im => { im.classList.remove("on"); im.removeAttribute("src"); });
   $("ssName").textContent = $("ssEndName").textContent = $("esTitle").value || ES.name || "Essay";
-  $("ssSub").textContent = `${SS.photos.length} photographs`;
+  $("ssSub").textContent = `${ES.photos.length} photographs`;
   $("ssSpeed").value = String(SS.speed);
   $("ssCapBtn").hidden = !SS.photos.some(p => p.title);
   $("ssCapBtn").classList.toggle("on", SS.caps);
@@ -5131,16 +6023,25 @@ window.addEventListener("keydown", (e) => {               // while showing, ever
 }, true);
 function esUndo() {
   const u = ES.undo.pop(); if (!u) return $("esNote").textContent = "Nothing to undo.";
-  ES.photos = u.photos; esRender(); esSave(); $("esNote").textContent = "Undone.";
+  ES.redo.push({ photos: JSON.parse(JSON.stringify(ES.photos)), brief: JSON.stringify(ES.brief || null) });
+  const before = ltPairKeys(); ES.photos = u.photos; ltNormalise(); ltMarkPairs(before, true);
+  esRender(true); esSave(); $("esNote").textContent = "Undone.";
   if (u.brief && u.brief !== JSON.stringify(ES.brief || null) && u.brief !== "null") {   // undoing a re-choose
     ES.brief = JSON.parse(u.brief); ES.target = ES.brief.count;
     api("/api/essays/" + ES.id, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brief: ES.brief }) });
     esInspRender();
   }
 }
+function esRedo() {
+  const r = ES.redo.pop(); if (!r) return $("esNote").textContent = "Nothing to redo.";
+  ES.undo.push({ photos: JSON.parse(JSON.stringify(ES.photos)), brief: JSON.stringify(ES.brief || null) });
+  const before = ltPairKeys(); ES.photos = r.photos; ltNormalise(); ltMarkPairs(before, true);
+  esRender(true); esSave(); $("esNote").textContent = "Redone.";
+}
 document.addEventListener("keydown", (e) => {
-  if (!$("essayView").hidden && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !typing(e)) { e.preventDefault(); esUndo(); }
+  if (!$("essayView").hidden && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !typing(e)) { e.preventDefault(); e.shiftKey ? esRedo() : esUndo(); }
 });
+$("esRedo").onclick = () => esRedo();
 $("esTitle").onchange = async () => { await api("/api/essays/" + ES.id, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: $("esTitle").value }) }); esList(); };
 $("esSaveV").onclick = async () => {
   const name = prompt("Name this version:", `Version ${ES.versions.length + 1}`); if (!name) return;
@@ -5155,6 +6056,86 @@ $("esVersions").onchange = async () => {
 };
 $("esMoreBtn").onclick = (e) => { e.stopPropagation(); $("esMoreMenu").hidden = !$("esMoreMenu").hidden; };
 document.addEventListener("click", () => { $("esMoreMenu").hidden = true; });
+// ⋯ → the essay's settings (look, versions, arrange style, brief) in one box over the page
+function esSetOpen(part) {
+  $("esMoreMenu").hidden = true; $("esSet").hidden = false;
+  const sec = $("esSet").querySelector(`[data-s="${part}"]`);
+  if (sec) { sec.scrollIntoView({ block: "nearest" }); sec.classList.add("flash"); setTimeout(() => sec.classList.remove("flash"), 900); }
+}
+document.querySelectorAll("#esMoreMenu [data-act]").forEach(b => b.onclick = (e) => { e.stopPropagation(); $("esMoreMenu").hidden = true; esPanel(b.dataset.act); });
+$("esPanelClose").onclick = () => esPanelShut(true);
+document.querySelectorAll("#esMoreMenu [data-set]").forEach(b => b.onclick = (e) => { e.stopPropagation(); if (b.dataset.set === "brief") esInspRender(); esSetOpen(b.dataset.set); });
+$("esSetClose").onclick = () => { $("esSet").hidden = true; };
+document.addEventListener("pointerdown", (e) => {
+  if (!$("esSet").hidden && !e.target.closest("#esSet, #esMore")) $("esSet").hidden = true;
+}, true);
+// --- Finish: everything that leaves Pyro Lab, in one sheet. A ready-check on top, one card per kind of output;
+// the chosen card's settings (the old Output panels, drawn by esPanel) appear beneath it.
+const FN_CARDS = [
+  ["export", "Photos folder", "Numbered JPGs in order (01_title.jpg), ready to send or print."],
+  ["book", "Book or zine PDF", "Print-ready spreads with your titles; pairs face each other."],
+  ["contact", "Contact sheet", "One PDF with numbers and titles, to check on paper or share."],
+  ["publish", "Story on your website", "Uploaded as a draft in Stories. You check it before it's public.", true],
+  ["single", "Single frames", "Add a print to the Single frames page on your website.", true],
+];
+function fnOpen(which = null) {
+  $("esSet").hidden = true; ltMenuClose();
+  $("fnSheet").hidden = false; $("fnTitle").textContent = `Finish “${ES.name}”`;
+  const im = (id) => `<img src="/api/essays/thumb/${id}?v=${PICV}" alt="">`, o = ES.photos.map(p => p.id);
+  const pv = {
+    export: `<div class="fnStack">${o.slice(0, 3).map((id, i) => im(id).replace("<img", `<img style="left:${i * 6}px;top:${i * 6}px"`)).join("")}</div>`,
+    book: `<div class="fnBook">${[o[0], o[1], o[2]].filter(x => x != null).map(id => `<div>${im(id)}</div>`).join("")}</div>`,
+    contact: `<div class="fnCS">${o.slice(0, 8).map(im).join("")}</div>`,
+    publish: `<div class="fnSite">${esc((ES.name || "").toUpperCase())}${o.length ? im(o[0]) : ""}</div>`,
+    single: `<div class="fnSF">${o.slice(0, 3).map(im).join("")}</div>`,
+  };
+  $("fnCards").innerHTML = FN_CARDS.map(([k, t, d, web]) => `<button class="fnCard${k === which ? " pick" : ""}${web ? " pubOnly" : ""}" data-k="${k}">
+    <div class="pv">${o.length ? pv[k] : ""}</div><b>${t}</b><span class="small">${d}</span></button>`).join("");
+  $("fnCards").querySelectorAll(".fnCard").forEach(b => b.onclick = () => esPanel(b.dataset.k));
+  if (!which) $("fnBody").replaceChildren();
+  fnReady();
+}
+function fnClose() { if ($("fnSheet").hidden) return; $("fnSheet").hidden = true; $("fnBody").replaceChildren(); if (ES_GROUPS.output.includes(ES.panel)) ES.panel = ES.lastIn.arrange; }
+async function fnReady() {
+  const R = $("fnReady"), n = ES.photos.length, np = ltPairCount(), id = ES.id;
+  const untitled = ES.photos.filter(p => !(p.title || "").trim());
+  const parts = [`<span>${n} frame${n === 1 ? "" : "s"} in order</span>`];
+  if (np) parts.push(`<span>${np} pair${np > 1 ? "s" : ""}</span>`);
+  parts.push(untitled.length ? `<span class="w">${untitled.length} untitled · <a data-a="title">title them</a></span>` : `<span>every frame titled</span>`);
+  const look = $("esInLook").selectedOptions[0];
+  R.innerHTML = parts.join("") + `<span id="fnPlan" style="display:none"></span><span>Look for ungraded photos: ${esc(look ? look.textContent : ES.look || "none")} · <a data-a="look">change</a></span>`;
+  const wire = () => R.querySelectorAll("a[data-a]").forEach(a => a.onclick = () => {
+    if (a.dataset.a === "title") { fnClose(); if (ES.view === "spreads") { ES.view = "strip"; esRender(); } ltEditTitle(untitled[0].id); }
+    else if (a.dataset.a === "look") { fnClose(); esSetOpen("look"); }
+    else if (a.dataset.a === "grade") { fnClose(); a._go(); }
+  });
+  wire();
+  try {
+    const plan = await (await api(`/api/essays/${id}/plan`)).json();
+    if (ES.id !== id || $("fnSheet").hidden) return;
+    const items = plan.items || plan, stale = items.filter(x => x.stale), off = items.filter(x => !x.online);
+    const ungraded = items.filter(x => x.kind !== "graded").length;
+    const sp = $("fnPlan"); if (!sp) return;
+    const bits = [];
+    if (stale.length) bits.push(`<span class="w">${stale.length} graded again since export · <a data-a="grade">open in Grade</a></span>`);
+    if (off.length) bits.push(`<span class="w">${off.length} on a drive that isn't plugged in${off[0].drive ? ` (${esc(off[0].drive)})` : ""}</span>`);
+    bits.push(ungraded ? `<span>${ungraded} not graded yet: the essay's look is used</span>` : `<span>every photo graded</span>`);
+    sp.outerHTML = bits.join("");
+    const g = R.querySelector('a[data-a="grade"]');
+    if (g) g._go = async () => {
+      try { const st = await (await api("/api/library/grade", esJSON({ photo_ids: stale.map(x => x.photo_id), label: `${ES.name}: graded again since export` }))).json(); setTab("grade"); await loadState(st); }
+      catch (e) { status(e.message, true); }
+    };
+    wire();
+  } catch (e) {}
+}
+$("fnClose").onclick = fnClose;
+$("fnSheet").addEventListener("pointerdown", (e) => { if (e.target === $("fnSheet")) fnClose(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || $("sfBox") && !$("sfBox").hidden) return;
+  if (!$("fnSheet").hidden) { e.stopPropagation(); fnClose(); } else if (!$("esSet").hidden) { e.stopPropagation(); $("esSet").hidden = true; }
+  else if (!ES.shut && !$("essayView").hidden && $("ltMenu").hidden && !$("ltBig").classList.contains("on")) { e.stopPropagation(); esPanelShut(true); }
+}, true);
 $("esDelete").onclick = async () => {
   $("esMoreMenu").hidden = true;
   if (!confirm(`Delete the essay “${ES.name}”, with its saved versions? This can’t be undone. Your photos are not touched.`)) return;
@@ -5182,9 +6163,10 @@ async function esAiPanel(P, thumb, num) {
     catch (err) { b.disabled = false; b.textContent = "Ask Claude to review"; $("esNote").textContent = err.message; }
   };
   if (!rv) return;
+  ltTakeReview(id, rv);
   const changed = rv.order.join(",") !== ES.photos.map(p => p.id).join(",");
   const where = (pid) => { const n = num(pid); return n > 0 ? `#${n}` : "(removed)"; };
-  const sec = (title, html) => { const d = document.createElement("div"); d.className = "esCheck ok"; d.innerHTML = `<div class="body"><div class="rule">${title}</div>${html}</div>`; P.appendChild(d); return d; };
+  const sec = (title, html) => { const d = document.createElement("div"); d.className = "esCheck ok aiSec"; d.innerHTML = `<div class="body"><div class="rule">${title}</div>${html}</div>`; P.appendChild(d); return d; };
   sec("Overall", `<div class="why">${esc(rv.overall)}</div>${changed ? `<div class="small">You've changed the essay since this review: numbers below are today's positions.</div>` : ""}`);
   sec("Opening", `<div class="why">${esc(rv.opening)}</div>`);
   sec("Ending", `<div class="why">${esc(rv.ending)}</div>`);
@@ -5206,7 +6188,7 @@ async function esAiPanel(P, thumb, num) {
   for (const p of rv.photos || []) {
     if (!p.photo_id) continue;
     const here = num(p.photo_id) > 0;
-    const d = document.createElement("div"); d.className = "esCheck" + (p.verdict === "keep" ? " ok" : "");
+    const d = document.createElement("div"); d.className = "esCheck aiSec" + (p.verdict === "keep" ? " ok" : "");
     d.innerHTML = `<div class="mk">${p.verdict === "keep" ? "✓" : p.verdict === "cut" ? "✕" : "?"}</div><div class="body">
       <div class="rule">${where(p.photo_id)} · ${p.verdict === "keep" ? "Keep" : p.verdict === "cut" ? "Cut" : "Maybe"} · <i>${esc(p.caption)}</i></div>
       <div class="imgs">${thumb(p.photo_id)}</div><div class="why">${esc(p.note)}</div>
@@ -5218,9 +6200,9 @@ async function esAiPanel(P, thumb, num) {
     list.appendChild(d);
   }
   const t = sec("Title ideas", (rv.titles || []).map((x, k) => `<div class="why">${esc(x)} <button data-k="${k}">Use for website post</button></div>`).join(""));
-  t.querySelectorAll("button").forEach(b => b.onclick = async () => { await api(`/api/essays/${id}/ai/use`, esJSON({ field: "title", text: rv.titles[+b.dataset.k] })); $("esNote").textContent = "Title set for the website post (Output → Publish)."; });
+  t.querySelectorAll("button").forEach(b => b.onclick = async () => { await api(`/api/essays/${id}/ai/use`, esJSON({ field: "title", text: rv.titles[+b.dataset.k] })); $("esNote").textContent = "Title set for the website post (Finish → Story on your website)."; });
   const it = sec("Intro draft", `<div class="why">${esc(rv.intro)}</div><button>Use as website intro</button>`);
-  it.querySelector("button").onclick = async () => { await api(`/api/essays/${id}/ai/use`, esJSON({ field: "intro", text: rv.intro })); $("esNote").textContent = "Intro set for the website post (Output → Publish): edit it there."; };
+  it.querySelector("button").onclick = async () => { await api(`/api/essays/${id}/ai/use`, esJSON({ field: "intro", text: rv.intro })); $("esNote").textContent = "Intro set for the website post (Finish → Story on your website): edit it there."; };
 }
 function esPanelHeight(h, save = true) {
   const work = $("esWork").clientHeight || window.innerHeight;
@@ -5241,21 +6223,36 @@ $("esGrip").addEventListener("dblclick", () => esPanelHeight(ES_PANEL_DEFAULT));
 const ES_GROUPS = { arrange: ["check", "ai", "pairs", "bench", "fill", "replace"], output: ["export", "book", "contact", "publish", "single"] };
 const esGroupOf = (p) => Object.keys(ES_GROUPS).find(g => ES_GROUPS[g].includes(p)) || "arrange";
 ES.lastIn = { arrange: "check", output: "export" };
-document.querySelectorAll("#esPanelTabs button").forEach(b => b.onclick = () => esPanel(b.dataset.p));
-document.querySelectorAll("#esPanelGroups button").forEach(b => b.onclick = () => esPanel(ES.lastIn[b.dataset.g]));
+function esPanelShut(shut) {
+  ES.shut = shut; $("esPanel").classList.toggle("shut", shut);
+  if (shut) { document.querySelectorAll("#esPanelTabs button").forEach(b => b.classList.remove("on")); $("esPanelBody").replaceChildren(); }
+}
+document.querySelectorAll("#esPanelTabs button").forEach(b => b.onclick = () => { if (!ES.shut && ES.panel === b.dataset.p) return esPanelShut(true); esPanel(b.dataset.p); });
+document.querySelectorAll("#esPanelGroups button").forEach(b => b.onclick = () => {
+  if (!ES.shut && esGroupOf(ES.panel) === b.dataset.g) return esPanelShut(true);
+  esPanel(ES.lastIn[b.dataset.g]); });
 async function esPanel(which) {
-  if (which === "trim" || which === "brief") { esInspRender(); which = "check"; }   // the brief lives in the right-hand panel
+  if (which === "trim" || which === "brief") { fnClose(); esInspRender(); esSetOpen("brief"); return; }   // the brief lives in ⋯
+  const out = ES_GROUPS.output.includes(which);       // export, book, contact sheet, website: the Finish sheet
   ES.panel = which;
-  const g = esGroupOf(which); ES.lastIn[g] = which === "replace" ? "bench" : which;
-  $("esPanel").classList.toggle("tall", g !== "arrange");
-  document.querySelectorAll("#esPanelGroups button").forEach(b => b.classList.toggle("on", b.dataset.g === g));
-  document.querySelectorAll("#esPanelTabs button").forEach(b => {
-    b.classList.toggle("on", b.dataset.p === which);
-    b.hidden = !ES_GROUPS[g].includes(b.dataset.p) || (b.dataset.p === "replace" && which !== "replace");
-  });
+  if (out) fnOpen(which);
+  else {
+    fnClose(); esPanelShut(false);
+    const g = esGroupOf(which); ES.lastIn[g] = which === "replace" ? "bench" : which;
+    $("esPanel").classList.toggle("tall", which === "ai" || which === "check");
+    const o = ES.photos, gap = ES.gap;
+    $("esPanelTitle").textContent = { check: "Full photobook check", ai: "AI editor", pairs: "Pairs", bench: "Bench",
+      fill: gap == null ? "Fill the gap" : gap === 0 ? "Before no. 1" : gap >= o.length ? `After no. ${o.length}` : `Between no. ${gap} and ${gap + 1}`,
+      replace: "Find a replacement" + (ES.replaceId != null && ltIn(ES.replaceId) ? ` for no. ${ltNo(ES.replaceId)}` : "") }[which] || "";
+    document.querySelectorAll("#esPanelGroups button").forEach(b => b.classList.toggle("on", b.dataset.g === g));
+    document.querySelectorAll("#esPanelTabs button").forEach(b => {
+      b.classList.toggle("on", b.dataset.p === which);
+      b.hidden = !ES_GROUPS[g].includes(b.dataset.p) || (b.dataset.p === "replace" && which !== "replace");
+    });
+  }
   // A fresh box per request: an older, slower request then writes into a box no longer shown.
   const P = document.createElement("div"); P.style.display = "contents"; P.textContent = "Looking…";
-  $("esPanelBody").replaceChildren(P);
+  $(out ? "fnBody" : "esPanelBody").replaceChildren(P);
   const thumb = (id) => `<img src="/api/essays/thumb/${id}?v=${PICV}" alt="">`;
   const num = (id) => ES.photos.findIndex(p => p.id === id) + 1;
   try {
@@ -5310,7 +6307,7 @@ async function esPanel(which) {
         P.appendChild(d);
       }
     } else if (which === "fill") {
-      if (ES.gap == null) { P.textContent = "Click a + between photos in the Strip view to choose a spot."; return; }
+      if (ES.gap == null) { P.textContent = "Click a dot between two prints in the Strip or Wall to choose a spot."; return; }
       const cs = await (await api(`/api/essays/${ES.id}/fill?` + q({ position: ES.gap }))).json();
       P.innerHTML = cs.length ? "" : "No suggestions for this spot.";
       for (const c of cs) {
@@ -5321,7 +6318,7 @@ async function esPanel(which) {
           await api(`/api/essays/${ES.id}/add`, esJSON({ photo_ids: [c.photo_id] }));
           const e = await (await api("/api/essays/" + ES.id)).json();
           const added = e.photos.find(p => p.id === c.photo_id);
-          if (added) { ES.photos.splice(ES.gap, 0, added); ES.gap = null; esRender(); esSave(); esPanel("pairs"); }
+          if (added) { ES.photos.splice(ES.gap, 0, added); ES.gap = null; esPanelShut(true); esRender(); esSave(); status("Added. ⌘Z takes it back out"); }
         };
         P.appendChild(d);
       }
@@ -5353,7 +6350,7 @@ async function esPanel(which) {
   } catch (e) { P.textContent = e.message; }
 }
 // Export: numbered JPGs (graded photos keep their grade; others get the essay's look + crop).
-$("esExport").onclick = () => esPanel("export");
+$("esExport").onclick = () => fnOpen();
 async function esExportPanel(P) {
   if (ES.job && ES.job.essay === ES.id) return esJobView(P);
   const plan = await (await api(`/api/essays/${ES.id}/plan`)).json();
@@ -5415,13 +6412,13 @@ async function esJobView(P) {
 // ES.flash so a redraw meanwhile (e.g. when the spread notes arrive) doesn't wipe it.
 function esFlashMarks() {
   const f = ES.flash; if (!f || Date.now() > f.until) return [];
-  const sel = ES.view === "spreads" ? ".esPage" : ".esCard";
-  const cards = f.ids.map(id => $("esBoard").querySelector(`${sel}[data-i="${ES.photos.findIndex(p => p.id === id)}"]`)).filter(Boolean);
+  const cards = f.ids.map(id => ES.view === "spreads" ? $("esBoard").querySelector(`.esPage[data-i="${ES.photos.findIndex(p => p.id === id)}"]`)
+    : $("esBoard").querySelector(`.ltPrint[data-id="${id}"]`)).filter(Boolean);
   cards.forEach(c => c.classList.add("flash"));
   return cards;
 }
 function esFlash(ids, view = null) {
-  if (view) ES.view = view;
+  if (view && view !== ES.view) { ES.view = view; if (view === "spreads") esTransitions(); }
   ES.flash = { ids, until: Date.now() + 4000 };
   esRender();
   const cards = esFlashMarks();
@@ -5471,8 +6468,8 @@ async function esReplacePanel(P) {
     d.querySelector("button").onclick = async () => {
       if (ES.photos[k] && ES.photos[k].locked) return $("esNote").textContent = "That photo is locked — unlock it first.";
       await esPutIn(x.id, null, pid);
-      $("esNote").textContent = `Swapped #${k + 1}. Undo (⌘Z) to go back.`;
-      ES.replaceId = x.id; esPanel("replace");
+      ES.replaceId = x.id; esPanelShut(true);
+      status(`Swapped no. ${k + 1}. ⌘Z to go back.`);
     };
     P.appendChild(d);
   }

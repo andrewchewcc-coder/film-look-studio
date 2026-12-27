@@ -2093,7 +2093,7 @@ def essay_get(eid: int):
     for it in its:
         pid, r = it["photo_id"], info.get(it["photo_id"])
         fv = feats.get(pid, {})
-        photos.append({"id": pid, "locked": bool(it["locked"]), "title": it["title"] or "",
+        photos.append({"id": pid, "locked": bool(it["locked"]), "title": it["title"] or "", "paired": bool(it["paired"]),
                        "name": PurePath(r["rel_path"]).stem if r else str(pid), "time": r["capture_time"] if r else None,
                        "image": fv.get("image", "raw"), "online": bool(r and r["drive_id"] in mounts and not r["missing"]),
                        "scale": (fv.get("pace") or {}).get("scale"), "why": why.get(str(pid), [])})
@@ -2104,6 +2104,29 @@ def essay_get(eid: int):
     return {"id": eid, "name": e["name"], "target": e["target"], "look": e["look"],
             "source": {k: v for k, v in src.items() if k not in ("ids", "reasons")}, "brief": brief,
             "pool": len(src.get("ids") or []), "photos": photos, "versions": versions}
+
+
+@app.get("/api/essays/{eid}/table")
+def essay_table(eid: int):
+    """The light table: the essay and every photo it was chosen from, with what the page needs to guide you
+    (shot size, light, colour, strength, how well each photo leads into each other one)."""
+    from .library import drives
+    c, es = _lib().con(), _essay()
+    _essay_row(eid)
+    t = es.table(c, eid)
+    ids = t["pool"]
+    feats = es.ensure_features(c, ids)
+    mounts = drives.online_mounts(c)
+    rows = {r["id"]: r for r in c.execute(f"""SELECT p.id, f.rel_path, f.drive_id, f.missing FROM photos p
+                                             JOIN files f ON f.id = p.primary_file_id
+                                             WHERE p.id IN ({','.join('?' * len(ids)) or 'NULL'})""", ids)}
+    for pid in ids:
+        r = rows.get(pid)
+        t["photos"][pid].update({"id": pid, "name": PurePath(r["rel_path"]).stem if r else str(pid),
+                                 "image": feats.get(pid, {}).get("image", "raw"),
+                                 "online": bool(r and r["drive_id"] in mounts and not r["missing"]),
+                                 "why": t["reasons"].get(pid, [])})
+    return t
 
 
 class EssayPatchIn(BaseModel):
@@ -2139,13 +2162,15 @@ class OrderIn(BaseModel):
     order: list[int]
     locked: dict[str, bool] = {}
     titles: dict[str, str] = {}
+    paired: dict[str, bool] | None = None
 
 
 @app.post("/api/essays/{eid}/order")
 def essay_order(eid: int, body: OrderIn):
     _essay_row(eid)
     _essay().set_order(_lib().con(), eid, body.order, locked={int(k): v for k, v in body.locked.items()},
-                       titles={int(k): v for k, v in body.titles.items()})
+                       titles={int(k): v for k, v in body.titles.items()},
+                       paired=None if body.paired is None else {int(k): v for k, v in body.paired.items()})
     return {"ok": True}
 
 
@@ -2482,10 +2507,15 @@ def _slide_file(eid, pid):
 
 
 @app.get("/api/essays/{eid}/slide/{photo_id}")
-def essay_slide(eid: int, photo_id: int):
+def essay_slide(eid: int, photo_id: int, pair: int | None = None):
+    """One slide; with `pair`, the two photos of a pair side by side."""
     _essay_row(eid)
     try:
         dst = _slide_file(eid, photo_id)
+        if pair is not None and dst is not None:
+            other = _slide_file(eid, pair)
+            from .library import essay_out
+            dst = essay_out.pair_slide(dst, other, _slide_dir()) if other is not None else dst
     except Exception:
         dst = None
     if dst is None:

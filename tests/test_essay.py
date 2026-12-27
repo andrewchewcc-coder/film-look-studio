@@ -218,6 +218,8 @@ def test_slideshow_slides_are_cached_and_follow_regrades(tmp_path, monkeypatch):
     con.row_factory = sqlite3.Row
     con.execute("CREATE TABLE essays (id INTEGER PRIMARY KEY, look TEXT)")
     con.execute("INSERT INTO essays VALUES (1, 'neutral')")
+    con.execute("CREATE TABLE photos (id INTEGER PRIMARY KEY)")
+    con.execute("INSERT INTO photos VALUES (50)")
     jpg = tmp_path / "graded.jpg"
     Image.new("RGB", (300, 200), (90, 60, 30)).save(jpg)
     monkeypatch.setattr(essay_out, "plan", lambda c, eid: [{"photo_id": 7, "online": True, "src": str(jpg), "kind": "graded"},
@@ -233,4 +235,50 @@ def test_slideshow_slides_are_cached_and_follow_regrades(tmp_path, monkeypatch):
     os.utime(jpg, (1, 1))                                                      # exported again → a new slide
     assert essay_out.slide(con, 1, 7, cache) != a and len(calls) == 2
     assert essay_out.slide(con, 1, 8, cache) is None                           # drive offline
-    assert essay_out.slide(con, 1, 99, cache) is None                          # not in the essay
+    assert essay_out.slide(con, 1, 99, cache) is None                          # not in the library
+    monkeypatch.setattr(essay_out, "plan_photos", lambda c, ps: [{"photo_id": 50, "online": True, "src": str(jpg), "kind": "graded"}])
+    assert essay_out.slide(con, 1, 50, cache).exists()                         # on the light table: full size too
+
+
+def test_pairs_are_saved_kept_together_and_cleaned(tmp_path):
+    import sqlite3
+    from filmlook.library import db, essay
+    assert essay.clean_pairs([1, 2, 3, 4], {1: True, 2: True, 4: True}) == {1: True, 2: False, 3: False, 4: False}
+    assert [[i["photo_id"] for i in u] for u in essay.pair_units(
+        [{"photo_id": 1, "paired": 1}, {"photo_id": 2, "paired": 0}, {"photo_id": 3, "paired": 0}])] == [[1, 2], [3]]
+    its = [{"photo_id": 1, "paired": 1}, {"photo_id": 2, "paired": 0}, {"photo_id": 3, "paired": 0}]
+    assert essay.keep_pairs([2, 3, 1], its) == [3, 1, 2]                 # Arrange: the second follows the first
+    # a library from before pairs gets the column
+    old = tmp_path / "old.db"
+    c = sqlite3.connect(old)
+    c.execute("CREATE TABLE essay_items (essay_id INTEGER NOT NULL, photo_id INTEGER NOT NULL, pos INTEGER NOT NULL, "
+              "locked INTEGER NOT NULL DEFAULT 0, title TEXT, PRIMARY KEY (essay_id, photo_id))")
+    c.commit(); c.close()
+    con = db.connect(old)
+    assert "paired" in {r[1] for r in con.execute("PRAGMA table_info(essay_items)")}
+    con.execute("PRAGMA foreign_keys=OFF")
+    eid = con.execute("INSERT INTO essays (name) VALUES ('t')").lastrowid
+    essay.set_order(con, eid, [1, 2, 3, 4], paired={1: True})
+    got = lambda: [(i["photo_id"], i["paired"]) for i in essay.items(con, eid)]
+    assert got() == [(1, 1), (2, 0), (3, 0), (4, 0)]
+    essay.set_order(con, eid, [3, 1, 2, 4])                             # moved together: still a pair
+    assert got() == [(3, 0), (1, 1), (2, 0), (4, 0)]
+    essay.set_order(con, eid, [1, 3, 2, 4])                             # split by an order from elsewhere: no longer
+    assert got() == [(1, 0), (3, 0), (2, 0), (4, 0)]
+    essay.set_order(con, eid, [1, 2, 3], paired={1: True})
+    essay.set_order(con, eid, [1, 3])                                   # its partner taken out
+    assert got() == [(1, 0), (3, 0)]
+    essay.set_order(con, eid, [1, 2, 3], paired={1: True})
+    v = essay.save_version(con, eid, "v")
+    essay.set_order(con, eid, [1, 2, 3], paired={})
+    essay.restore_version(con, eid, v)
+    assert got() == [(1, 1), (2, 0), (3, 0)]
+
+
+def test_a_pair_slide_puts_both_side_by_side(tmp_path):
+    from PIL import Image
+    from filmlook.library import essay_out
+    Image.new("RGB", (300, 200), (255, 0, 0)).save(tmp_path / "a.jpg")
+    Image.new("RGB", (200, 300), (0, 0, 255)).save(tmp_path / "b.jpg")
+    out = Image.open(essay_out.pair_slide(tmp_path / "a.jpg", tmp_path / "b.jpg", tmp_path, edge=1000))
+    assert out.width <= 1000 and out.getpixel((5, out.height // 2))[0] > 200 and out.getpixel((out.width - 5, out.height // 2))[2] > 200

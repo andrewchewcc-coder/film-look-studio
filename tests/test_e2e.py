@@ -232,6 +232,84 @@ def test_click_through_every_tab(app):
         page.evaluate(f"""async () => {{ await esLoad({app['essay']}); await new Promise(r => setTimeout(r, 2500));
             for (const p of ["check", "ai", "pairs", "bench", "fill", "export", "book", "contact", "publish", "brief"]) {{
                 await esPanel(p); await new Promise(r => setTimeout(r, 1500)); }} }}""")
+        # Finish: the sheet with the ready-check and one card per output; a card shows its settings; Esc closes it.
+        # ⋯ opens the essay's settings (look, versions, arrange style, brief).
+        page.click("#esExport")
+        page.wait_for_selector("#fnReady >> text=frames in order")
+        assert page.locator("#fnCards .fnCard").count() == 5
+        page.click('#fnCards [data-k="book"]')
+        page.wait_for_selector("#fnBody >> text=Make book PDF")
+        page.keyboard.press("Escape")
+        assert page.is_hidden("#fnSheet")
+        page.click("#esMoreBtn"); page.click('#esMoreMenu [data-set="look"]')
+        assert page.is_visible("#esInLook")
+        page.keyboard.press("Escape")
+        assert page.is_hidden("#esSet")
+        # The light table: prints in the strip, the guide, drag a print down to the table and back up, a title on
+        # the print's border (Tab goes to the next), Wall view, Undo / Redo; then the order is put back as it was.
+        page.wait_for_function("LT.data && LT.data.essay === ES.id", timeout=120000)
+        page.evaluate("esPanelShut(true)")
+        assert page.evaluate("document.querySelectorAll('#esBoard .ltPrint').length") == page.evaluate("ES.photos.length")
+        assert page.evaluate("$('ltChecks').querySelectorAll('.ltChk').length") > 0
+        start = page.evaluate("ES.photos.map(p => p.id)")
+        box = page.locator("#esBoard .ltPrint").nth(1).bounding_box()
+        tb = page.locator("#ltTable").bounding_box()
+        page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        page.mouse.down()
+        for k in range(1, 11):
+            page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2 + k * (tb["y"] + 60 - box["y"]) / 10)
+        page.mouse.up()
+        assert page.evaluate("ES.photos.map(p => p.id)") == start[:1] + start[2:]
+        assert page.evaluate(f"ltTableIds().includes({start[1]})") and page.locator(".ltGhost").count() == 0
+        page.wait_for_timeout(500)                                        # the print glides down to the table
+        moved = page.locator(f'#ltTable .ltPrint[data-id="{start[1]}"]').bounding_box()
+        first = page.locator("#esBoard .ltPrint").nth(0).bounding_box()
+        page.mouse.move(moved["x"] + moved["width"] / 2, moved["y"] + moved["height"] / 2)
+        page.mouse.down()
+        for k in range(1, 11):
+            page.mouse.move(moved["x"] + moved["width"] / 2 + k * (first["x"] + 5 - moved["x"] - moved["width"] / 2) / 10,
+                            moved["y"] + moved["height"] / 2 + k * (first["y"] + first["height"] / 2 - moved["y"] - moved["height"] / 2) / 10)
+        page.mouse.up()
+        assert page.evaluate("ES.photos[0].id") == start[1]
+        page.locator("#esBoard .ltPrint").nth(0).locator(".ttl").click()
+        page.keyboard.type("First light")
+        page.keyboard.press("Tab")
+        page.keyboard.type("Second")
+        page.keyboard.press("Enter")
+        page.evaluate("esSaveNow()")
+        saved = page.evaluate(f"async () => (await (await api('/api/essays/{app['essay']}')).json()).photos.map(p => [p.id, p.title])")
+        assert saved[0] == [start[1], "First light"] and saved[1][1] == "Second", saved[:2]
+        page.click('#esTop [data-view="wall"]')
+        assert page.evaluate("$('esBoard').className") == "ltWall"
+        page.evaluate("""async () => { while (ES.undo.length) esUndo(); esRedo(); esUndo(); await esSaveNow(); }""")
+        assert page.evaluate("ES.photos.map(p => p.id)") == start
+        page.click('#esTop [data-view="strip"]')
+        # Pairs: drop print 3 on the right edge of print 1 → clipped together (saved); the book puts them on facing
+        # pages (a blank page 1 first), the slideshow gets one side-by-side slide; the right-click menu; Undo unclips.
+        page.wait_for_timeout(500)                                        # prints glide into the strip first
+        third = page.locator("#esBoard .ltPrint").nth(2).bounding_box()
+        one = page.locator("#esBoard .ltPrint").nth(0).bounding_box()
+        page.mouse.move(third["x"] + third["width"] / 2, third["y"] + third["height"] / 2)
+        page.mouse.down()
+        for k in range(1, 11):
+            page.mouse.move(third["x"] + third["width"] / 2 + k * (one["x"] + one["width"] - 8 - third["x"] - third["width"] / 2) / 10,
+                            third["y"] + third["height"] / 2 + k * (one["y"] + one["height"] / 2 - third["y"] - third["height"] / 2) / 10)
+        page.mouse.up()
+        assert page.evaluate("ES.photos.slice(0, 2).map(p => p.id)") == [start[0], start[2]]
+        assert page.evaluate("ES.photos[0].pairWith") == start[2] and page.locator("#esBoard .ltPair").count() == 1
+        page.evaluate("esSaveNow()")
+        res = page.evaluate(f"""async () => {{
+            const e = await (await api('/api/essays/{app['essay']}')).json();
+            const bk = await (await api('/api/essays/{app['essay']}/book_preview', esJSON({{}}))).json();
+            const r = await api('/api/essays/{app['essay']}/slide/{start[0]}?pair={start[2]}');
+            const im = await createImageBitmap(await r.blob());
+            return [e.photos[0].paired, bk.pages.filter(p => p.kind === 'photo')[0].page, r.status, im.width > im.height * 1.6]; }}""")
+        assert res == [True, 2, 200, True], res
+        page.locator("#esBoard .ltPrint").nth(1).click(button="right")
+        page.wait_for_selector("#ltMenu >> text=Unclip the pair")
+        page.keyboard.press("Escape")
+        page.evaluate("async () => { esUndo(); await esSaveNow(); }")
+        assert page.evaluate("ES.photos.map(p => p.id)") == start and page.locator("#esBoard .ltPair").count() == 0
         # Brief: "Let the app decide" greys out the number (both forms)
         auto = page.evaluate("""async () => { await esPanel("brief"); await new Promise(r => setTimeout(r, 800));
             const box = $("ebAuto"); box.checked = true; box.onchange();
@@ -332,6 +410,8 @@ def test_single_frame_from_library_grade_and_essays(app):
             page.wait_for_selector("#sfBody >> text=now has 5 photos", timeout=60000)
             assert page_images(wp.raw) == [2001, 42, 50, 43, 2000]
             page.click("#sfClose")
+            page.keyboard.press("Escape")                                 # and the Finish sheet it opened from
+            assert page.is_hidden("#fnSheet")
             # Grade: the button opens the same box
             page.get_by_role("button", name="Grade", exact=True).first.click()
             page.wait_for_timeout(2500)

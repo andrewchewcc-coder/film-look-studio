@@ -1,6 +1,6 @@
 # Pyro Lab (formerly Film Look Studio)
 
-Version in `filmlook/__init__.py` (`__version__`, now 0.1.9; shown in ⚙ Settings and About). Bump it for each
+Version in `filmlook/__init__.py` (`__version__`, now 0.2.0; shown in ⚙ Settings and About). Bump it for each
 release to friends. The Python package stays `filmlook`; the bundle id stays com.andrewchew.filmlookstudio (keeps
 WKWebView prefs and macOS permissions). Keychain service names are still "Film Look Studio – …" (internal).
 
@@ -107,7 +107,7 @@ full-resolution JPGs. Owner: Andrew (street photographer, Leica Q3 43, macOS).
   re-labels cached features; unsure sizes are never claimed in reasons); pairs (rhymes + contrasts, ranked per type, good/bad
   marks); sequence styles flow / time / mood with locked positions; fill-the-gap; leave-outs;
   versions; `choose` / `create_from_brief` / `bench` / `replacements` / `rechoose`: best-N from a pool to a
-  brief with variety, B&W via `is_mono`, theme words steer; Library → Make an essay / Add to essay…). Essays tab: strip / contact sheet / spreads (page 1 alone on the right), drag, lock,
+  brief with variety, B&W via `is_mono`, theme words steer; Library → Make an essay / Add to essay…). Essays tab: light table strip / wall / spreads (page 1 alone on the right), drag, lock,
   undo, versions. `essay_out.py`: PDF contact sheet (thumbnails, works offline) and numbered export
   (01_title.jpg: graded JPG resized, else RAW + essay look + crop via `engine.render_full`) into a
   new folder under ~/Pictures/Pyro Lab Essays; waits while a drive is offline. `essay_book.py`:
@@ -148,8 +148,10 @@ full-resolution JPGs. Owner: Andrew (street photographer, Leica Q3 43, macOS).
 - `filmlook/appsettings.py` – ⚙ Settings: defaults (look, export size/quality), storage (preview cache
   capped, default 4 GB, trimmed on start and as it grows; views; old DB copies), backups of your work to
   <drive>/Pyro Lab Backups (older ones in Film Look Studio Backups) (newest 10). Header: activity indicator (`/api/activity`), ? shortcuts.
-- Essays panel groups: Arrange (pairs, bench, fill the gap) · Brief · Output (export, book PDF, contact
-  sheet, publish). Essays are made from the Library only. Grade: undo/redo, copy/paste a grade, double-click
+- Essays tool box: `#esPanel` is no longer a bottom panel but a box over the table (absolute in `#esLeft`, `.shut` = hidden,
+  title `#esPanelTitle`, ✕ / Esc close; tabs hidden). It opens only when called: a joint dot (fill), R / right-click (replace),
+  ⋯ → Ask the AI editor / Full photobook check (`.tall`), the side panel's AI editor button (`#ltAskAI`, `ltRenderEditor`, always
+  shown). Adding a fill photo or swapping a replacement closes it. Output lives in Finish (above). Essays are made from the Library only. Grade: undo/redo, copy/paste a grade, double-click
   a slider to reset, list filter, Next not graded, before/after split; when a camera JPG sits beside the RAW
   (`server._camera_jpg`, `pairing.is_camera_jpg`), Hold: camera JPG (J) and Split camera JPG / grade
   (`/api/render?source=camera`: the JPG as shot, with the photo's crop).
@@ -174,7 +176,9 @@ full-resolution JPGs. Owner: Andrew (street photographer, Leica Q3 43, macOS).
   photos sent only as ≤1024 px re-encoded JPEGs (no EXIF/GPS), cost per call logged by month in LIBRARY_DIR/claude_usage.json.
   `library/essay_ai.py`: Essays → Arrange → AI editor — Claude reviews the essay like a photobook editor (overall,
   opening, ending, keep/maybe/cut + note + caption per photo, moves, 3 titles, intro draft), saved in
-  essays.source.ai_review; apply moves / remove / captions → titles / title + intro → the website post.
+  essays.source.ai_review; apply moves / remove / captions → titles / title + intro → the website post. The AI box's notes use `.esCheck.aiSec` (never faded like passed
+  checks). `ltTakeReview` copies a new review into LT.data (review incl. titles + intro, per-photo verdicts) so the side panel's "Your AI editor said"
+  (with title ideas + intro, Use buttons `.pubOnly`) follows it at once; `/table` also returns titles + intro.
   `grade_ai.py`: Grade → Describe the grade — Claude sees the current render + settings + your looks and returns a
   complete grade (look, sliders, colour mixer, masks; curve kept), clamped to the slider ranges (`/api/grade_ai`); the page
   applies it as one undo step.
@@ -250,7 +254,37 @@ error. Extend it when adding a tab, panel or button that calls the server.
   V = black & white preview (Library viewer `lbBW`, Cull `cuBW`, Grade `gradeBW`), Z zoom, ? shortcuts. ⌘K = go anywhere (`goOpen`: tabs, commands, Library views, shoots from `#lbWhere`, essays, culls).
 - Essays → Arrange → Pairs: Side by side (`esSideBySide`, returns false when nothing could move; says so when they already face) switches to Spreads and outlines the two pages (`esFlash(ids, view)`; the outline lives in `ES.flash` and `esFlashMarks` re-applies it after every `esRender`, because `esTransitions` redraws when the spread notes arrive). Clicking a pair's photos outlines them in the current view.
 - Brief "Let the app decide" (`#brAuto` in Make an essay, `#ebAuto` in the essay's Brief; brief `auto: true`): `essay.choose` keeps adding the best next photo while its gain (`_score` − only the part of the likeness penalty above 0.5) is ≥ AUTO_BAR 0, at least AUTO_MIN 8 and at most AUTO_MAX 20 (locked count). The note says why it stopped; the saved brief keeps auto + the count chosen. Tuned on his essays (Dec 2026): 13 / 11 / 11 vs his 15 / 12 / 13; Fire Dragon (90-photo pool) hits 20.
-- Essays: right-hand panel `#esInsp` (title, count, look `#esInLook` → PATCH look, versions, arrange style, brief via `esBriefPanel` in `#esInBrief`); the bottom panel keeps Arrange + Output only.
+- Essays light table (Dec 2026, Stage 1 of the redesign; mock-ups in "../essay mock-ups/"): Strip / Wall show the essay as prints
+  (`ltRender`, `.ltPrint`, `#esBoard` inside `#esZone`) with joints between them (gold strong rhyme, grey ok, orange abrupt, red
+  near-duplicate; click = Fill the gap there) and the rhythm bar `#ltRibbon` (height = shot size, colour = accent, fill lightness +
+  outline = light). Below, `#ltTable` = every other photo of the essay's pool (replaces the Bench tab, which stays reachable only by
+  code). Pointer-event drag on window listeners (`ltStartDrag` / `ltOnMove` / `ltOnUp`; gold insert line + `#ltHint`), FLIP glide
+  (`ltFlip`). Titles are typed on the print's border (`ltEditTitle`; Tab / Shift+Tab next / previous, T key), saved via /order titles.
+  The guide in `#esInsp` (`ltRenderGuide`, Selected print, Ideas, AI editor's overall note) is worked out in the page from
+  `GET /api/essays/{id}/table` (`essay.table`: per photo scale/accent/bright/busy/z/opener, all-pairs T score + reason and sim;
+  cached per essay + pool; first call ~15–35 s, measured once per server run). Keys: Space big view (`#ltBig`, `ltOpenBig`: an essay print with its neighbours; a table print alone, larger, ← → through the table in its shown order (`ltTableShown`), Return adds it; the thumbnail is swapped for the full slide once loaded; `essay_out.slide` makes slides for table photos too, via `plan_photos`),
+  ← → move, Delete out, Enter add where it fits, L lock, Esc. Undo / Redo (⇧⌘Z, `ES.redo`). The bottom tools panel starts
+  folded (`ES.shut`, `esPanelShut`); clicking its open tab again folds it.
+  Pairs (Stage 2): `essay_items.paired` = clipped to the NEXT photo (column added in `db.connect` for older libraries);
+  `essay.clean_pairs` (never the last, never a chain of three), `pair_units`, `keep_pairs` (Arrange/`sequence` keeps them
+  together); `set_order(paired=None)` keeps a pair only while its two photos are still adjacent; versions save it. Page:
+  `pairWith` on the first photo, `ltNormalise` (in `esRender` / `esSaveNow`) keeps partners together; `.ltPair` with a 📎
+  handle (drag = move both, click = unclip); dropping a print on the outer ~22% of another print clips (`ltClipTarget`, gold
+  edge `clipL/clipR`); dragging one print of a pair away unclips it. Clip → `/api/pairs/mark` good, unclip with both still in
+  → bad (`ltMarkPairs`; undo/redo forget instead). Table tags "📎 pairs with N" (`ltPairIdeas` from `/table` `pairs` =
+  `essay.rank_pairs` over the pool, per_photo 3) and "fits N → N+1". Book PDF: a pair's first photo goes on an even (left)
+  page, a blank page before it if needed (heroes skip pairs); Spreads view does the same. Slideshow: a pair = one slide
+  (`/slide/{a}?pair={b}` → `essay_out.pair_slide`). Right-click menu `#ltMenu` (`ltMenu`): Title (Return/T), neighbours
+  (Space), replacement (R), pair/unclip (P), lock (L), Open in Grade (G, `ltGrade`), back to the table (⌫). The website
+  story doesn't know about pairs (the theme lays out its own rows; changing that means editing the live theme: ask first).
+  Finish (Stage 3): the top bar's Finish… (`#esExport`) opens `#fnSheet` (`fnOpen` / `fnClose`, z 900, under `#sfBox`):
+  ready-check `fnReady` (frames, pairs, untitled → title them, graded again since export → Grade, offline drives, ungraded
+  count, look → change) and cards `FN_CARDS` (export, book, contact, publish + single as `.pubOnly`). `esPanel(kind)` for the
+  output kinds draws the old Output panels into `#fnBody` (ES.panel = kind, so the job pollers still work; closing puts
+  ES.panel back to the last Arrange panel). ⋯ (`#esMoreMenu`) → `#esSet` (`esSetOpen`:
+  look + versions, arrange style, brief; moved out of `#esInsp`, same ids); `esPanel("brief")` opens it. Esc closes either;
+  `setTab` closes them; light-table keys are off while they're open.
+- Essays: right-hand panel `#esInsp` (title, count, then the guide); look `#esInLook` → PATCH look, versions, arrange style and brief (`esBriefPanel` in `#esInBrief`) live in ⋯ → `#esSet`.
 - Drawn masks follow crop changes: brush masks carry `geom` (the crop they were painted under; `recipes._mask_entry` keeps it) and `masks._brush_remapped` traces each pixel
   through `geometry.frame_to_source` / `source_to_frame`; `/api/brush/{id}.png?name=&g=` shows it on the current crop. Gradients are moved on crop save (`refitMasks` → `/api/masks/refit` → `masks.refit`).
 - Cull frames per page (`cuPage` / `cuSlots`, never more than two rows: `CU_ROWS`, Review picks too): a group that fits at a readable size (long side ≥ 360 px,

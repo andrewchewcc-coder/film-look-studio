@@ -213,6 +213,7 @@ CREATE TABLE IF NOT EXISTS essay_items (
     pos      INTEGER NOT NULL,
     locked   INTEGER NOT NULL DEFAULT 0,
     title    TEXT,
+    paired   INTEGER NOT NULL DEFAULT 0,             -- 1 = clipped to the next photo as a pair (side by side)
     PRIMARY KEY (essay_id, photo_id)
 );
 CREATE TABLE IF NOT EXISTS essay_versions (
@@ -269,6 +270,8 @@ def connect(path=None):
     con.execute("PRAGMA journal_mode=WAL")    # safe to stop at any moment
     con.execute("PRAGMA foreign_keys=ON")
     con.executescript(SCHEMA)
+    if "paired" not in {r[1] for r in con.execute("PRAGMA table_info(essay_items)")}:   # libraries from before Dec 2026
+        con.execute("ALTER TABLE essay_items ADD COLUMN paired INTEGER NOT NULL DEFAULT 0")
     con.execute("INSERT OR IGNORE INTO meta VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
     con.commit()
     return con

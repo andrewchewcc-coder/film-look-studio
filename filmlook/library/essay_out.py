@@ -228,10 +228,13 @@ def slide_key(con, item, look):
 
 def slide(con, essay_id, photo_id, cache_dir, edge=SLIDE_EDGE):
     """A full-screen-size JPEG of one essay photo as exports show it (cached on the internal
-    disk). None when the photo isn't in the essay or its drive is offline."""
+    disk); a photo still on the light table (not in the essay) gets one too. None when the photo
+    isn't in the library or its drive is offline."""
     from .. import engine, recipes
     from .essay_book import photo_image
     it = next((i for i in plan(con, essay_id) if i["photo_id"] == photo_id), None)
+    if it is None and con.execute("SELECT 1 FROM photos WHERE id=?", (photo_id,)).fetchone():
+        it = plan_photos(con, [(photo_id, "")])[0]
     if it is None or not it["online"]:
         return None
     look = con.execute("SELECT look FROM essays WHERE id=?", (essay_id,)).fetchone()["look"] or "neutral"
@@ -251,5 +254,26 @@ def slide(con, essay_id, photo_id, cache_dir, edge=SLIDE_EDGE):
         im = engine.render_region(src, _own_recipe(src) or recipes.load_look(look), geom, [0, 0, 1, 1], out_w)
     tmp = dst.with_name(dst.stem + f".{time.time_ns()}.tmp")
     tmp.write_bytes(engine.jpeg_bytes(im, 88))
+    tmp.replace(dst)
+    return dst
+
+
+def pair_slide(a_path, b_path, cache_dir, edge=SLIDE_EDGE):
+    """Two slides side by side on black, the same height, as a pair is shown in the slideshow (cached)."""
+    from PIL import Image
+    a_path, b_path, cache_dir = Path(a_path), Path(b_path), Path(cache_dir)
+    dst = cache_dir / f"pair_{a_path.stem}__{b_path.stem}.jpg"
+    if dst.exists():
+        return dst
+    a, b = Image.open(a_path).convert("RGB"), Image.open(b_path).convert("RGB")
+    W, H = edge, round(edge * 9 / 16)
+    gap = round(W * 0.025)
+    h = min(H, round((W - gap) / (a.width / a.height + b.width / b.height)))
+    a = a.resize((max(1, round(a.width * h / a.height)), h), Image.LANCZOS)
+    b = b.resize((max(1, round(b.width * h / b.height)), h), Image.LANCZOS)
+    out = Image.new("RGB", (a.width + gap + b.width, h), (0, 0, 0))
+    out.paste(a, (0, 0)); out.paste(b, (a.width + gap, 0))
+    tmp = dst.with_name(dst.stem + f".{time.time_ns()}.tmp")
+    out.save(tmp, "JPEG", quality=88)
     tmp.replace(dst)
     return dst

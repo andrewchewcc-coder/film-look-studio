@@ -385,22 +385,64 @@ def create(con, name, source, target=20, look="leica-m9"):
 
 
 def items(con, essay_id):
-    return [dict(r) for r in con.execute("""SELECT photo_id, pos, locked, title FROM essay_items
+    return [dict(r) for r in con.execute("""SELECT photo_id, pos, locked, title, paired FROM essay_items
                                             WHERE essay_id=? ORDER BY pos""", (essay_id,))]
 
 
-def set_order(con, essay_id, order, locked=None, titles=None):
-    """Replace the order (list of photo ids). Photos not in `order` are removed."""
+def clean_pairs(order, paired):
+    """Pairs are two photos side by side: `paired[p]` = p is clipped to the photo after it. Never the last photo,
+    never a chain of three (the second of a pair can't start another)."""
+    out, prev = {}, False
+    for k, p in enumerate(order):
+        on = bool(paired.get(p)) and k < len(order) - 1 and not prev
+        out[p] = on
+        prev = on
+    return out
+
+
+def pair_units(its):
+    """Items (in order, with `paired`) as reading units: [[item], [item, item], ...]."""
+    out, k = [], 0
+    while k < len(its):
+        if its[k].get("paired") and k + 1 < len(its):
+            out.append([its[k], its[k + 1]]); k += 2
+        else:
+            out.append([its[k]]); k += 1
+    return out
+
+
+def keep_pairs(order, its):
+    """An order with every pair of `its` back together: the second photo right after the first."""
+    partner = {u[0]["photo_id"]: u[1]["photo_id"] for u in pair_units(its) if len(u) == 2}
+    second = set(partner.values())
+    out = []
+    for p in order:
+        if p in second:
+            continue
+        out.append(p)
+        if p in partner and partner[p] in order:
+            out.append(partner[p])
+    return out + [p for p in order if p not in set(out)]
+
+
+def set_order(con, essay_id, order, locked=None, titles=None, paired=None):
+    """Replace the order (list of photo ids). Photos not in `order` are removed. `paired` {id: bool} clips a
+    photo to the next one (left alone when None)."""
     keep = set(order)
+    old_its = items(con, essay_id)
     con.execute(f"DELETE FROM essay_items WHERE essay_id=? AND photo_id NOT IN ({','.join('?' * len(keep)) or 'NULL'})",
                 [essay_id, *keep])
-    old = {r["photo_id"]: r for r in items(con, essay_id)}
+    old = {r["photo_id"]: r for r in old_its}
+    if paired is None:                       # keep a pair only while its two photos are still side by side
+        partner = {u[0]["photo_id"]: u[1]["photo_id"] for u in pair_units(old_its) if len(u) == 2}
+        paired = {p: k + 1 < len(order) and partner.get(p) == order[k + 1] for k, p in enumerate(order)}
+    pr = clean_pairs(order, paired)
     for i, pid in enumerate(order):
         lk = int(locked.get(pid, old.get(pid, {}).get("locked", 0))) if locked is not None else int(old.get(pid, {}).get("locked", 0))
         tt = titles.get(pid, old.get(pid, {}).get("title")) if titles is not None else old.get(pid, {}).get("title")
-        con.execute("""INSERT INTO essay_items (essay_id, photo_id, pos, locked, title) VALUES (?,?,?,?,?)
+        con.execute("""INSERT INTO essay_items (essay_id, photo_id, pos, locked, title, paired) VALUES (?,?,?,?,?,?)
                        ON CONFLICT(essay_id, photo_id) DO UPDATE SET pos=excluded.pos, locked=excluded.locked,
-                       title=excluded.title""", (essay_id, pid, i, lk, tt))
+                       title=excluded.title, paired=excluded.paired""", (essay_id, pid, i, lk, tt, int(pr[pid])))
     con.execute("UPDATE essays SET updated_at=datetime('now') WHERE id=?", (essay_id,))
     con.commit()
 
@@ -882,7 +924,11 @@ def _ages(con, ids):
 def pairs(con, essay_id, limit=30, per_photo=2):
     """Ranked diptychs: [{a, b, rhyme, reason, score, mark}] — near-identical frames excluded;
     your bad pairs left out, good ones first."""
-    ids = [it["photo_id"] for it in items(con, essay_id)]
+    return rank_pairs(con, [it["photo_id"] for it in items(con, essay_id)], limit, per_photo)
+
+
+def rank_pairs(con, ids, limit=30, per_photo=2):
+    """pairs() for any set of photos (the light table ranks the essay's whole pool)."""
     f = ensure_features(con, ids)
     ids = [i for i in ids if i in f]
     vec = vectors(con, ids)
@@ -938,7 +984,7 @@ def pairs(con, essay_id, limit=30, per_photo=2):
         picked.append(p)
         used[p["a"]] = used.get(p["a"], 0) + 1
         used[p["b"]] = used.get(p["b"], 0) + 1
-        if len(picked) >= limit:
+        if limit and len(picked) >= limit:
             break
     return picked
 
@@ -1155,6 +1201,7 @@ def sequence(con, essay_id, style="flow", arc="day_to_night", seed=0):
         order = _optimise(order, set(locked_pos.values()), T, pace, zst, idx, keep=keep, seed=seed,
                           iters=3000 if style == "mood" else 6000, scorer=scorer)
 
+    order = keep_pairs(order, its)
     trans = []
     for a, b in zip(order, order[1:]):
         i, j = idx[a], idx[b]
@@ -1348,7 +1395,7 @@ def transitions_for(con, order):
 def save_version(con, essay_id, name):
     its = items(con, essay_id)
     cur = con.execute("INSERT INTO essay_versions (essay_id, name, items) VALUES (?,?,?)",
-                      (essay_id, name, json.dumps([{"photo_id": i["photo_id"], "locked": i["locked"], "title": i["title"]}
+                      (essay_id, name, json.dumps([{"photo_id": i["photo_id"], "locked": i["locked"], "title": i["title"], "paired": i["paired"]}
                                                    for i in its])))
     con.commit()
     return cur.lastrowid
@@ -1360,7 +1407,7 @@ def restore_version(con, essay_id, version_id):
         raise ValueError("unknown version")
     its = json.loads(r[0])
     set_order(con, essay_id, [i["photo_id"] for i in its], locked={i["photo_id"]: i["locked"] for i in its},
-              titles={i["photo_id"]: i["title"] for i in its})
+              titles={i["photo_id"]: i["title"] for i in its}, paired={i["photo_id"]: i.get("paired", 0) for i in its})
 
 
 def delete(con, essay_id):
@@ -1368,3 +1415,81 @@ def delete(con, essay_id):
         con.execute(f"DELETE FROM {t} WHERE essay_id=?", (essay_id,))
     con.execute("DELETE FROM essays WHERE id=?", (essay_id,))
     con.commit()
+
+
+# --- the light table: everything the Essays screen needs to guide you without asking the server ---------
+
+TABLE_MAX = 200            # photos measured together (the essay first, then the strongest of the rest)
+_table_cache = {}
+
+
+def table(con, essay_id):
+    """The essay plus every photo it was chosen from, with what the page needs to judge an order by itself:
+    per photo shot size / light / colour / strength / opener value, and for every pair of photos how well
+    one leads into the other (T, with a short reason) and how alike they are (sim)."""
+    from . import craft
+    src = _essay_source(con, essay_id)
+    current = [it["photo_id"] for it in items(con, essay_id)]
+    try:
+        pool = source_photo_ids(con, src)
+    except ValueError:
+        pool = []
+    pool = list(dict.fromkeys(current + [p for p in pool if p not in set(current)]))
+    st_all = strength(con, pool)
+    if len(pool) > TABLE_MAX:
+        rest = sorted(pool[len(current):], key=lambda p: -st_all.get(p, 0))
+        pool = current + rest[:max(0, TABLE_MAX - len(current))]
+    f = ensure_features(con, pool)
+    key = (essay_id, tuple(sorted(pool)), tuple(sorted((p, f[p].get("source")) for p in pool if p in f)))
+    hit = _table_cache.get(essay_id)
+    if hit and hit[0] == key:
+        out = dict(hit[1])
+    else:
+        ids, f, T, why = transition_matrix(con, pool)
+        sv = np.array([st_all[p] for p in ids]) if ids else np.zeros(1)
+        zst = {p: float((st_all[p] - sv.mean()) / max(sv.std(), 1e-6)) for p in ids}
+        n = len(ids)
+        vec = vectors(con, ids)
+        dens = np.array([f[p]["pace"]["busy"] / 0.035 + 0.15 * min(f[p]["pace"]["people"], 8) for p in ids])
+        cut = float(np.percentile(dens, 60)) if n else 0.0
+        busy = [bool(d > cut and d > 0.8) for d in dens]
+        ctx = {"z": [zst[p] for p in ids], "busy": busy,
+               "scale": [f[p]["pace"]["scale"] if f[p]["pace"].get("scale_sure", True) else None for p in ids]}
+        info = {r[0]: r for r in con.execute(f"""SELECT p.id, p.capture_time, fo.rel_path FROM photos p
+                    JOIN folders fo ON fo.id = p.folder_id WHERE p.id IN ({','.join('?' * n) or 'NULL'})""", ids)}
+        photos = {}
+        for k, p in enumerate(ids):
+            fv, pace = f[p], f[p]["pace"]
+            acc = fv["colour"].get("accent") or {}
+            r = info.get(p)
+            photos[p] = {"scale": pace["scale"], "sure": bool(pace.get("scale_sure", True)), "people": pace["people"],
+                         "busy": busy[k], "bright": round(float(pace["bright"]), 3), "accent": acc.get("name"),
+                         "mono": is_mono(fv.get("thumb")), "gesture": ((fv.get("gesture") or {}).get("labels") or [None])[0],
+                         "z": round(zst[p], 2), "opener": round(float(craft._opener_value(ctx, k)), 2),
+                         "time": r[1] if r else None, "shoot": PurePath(r[2]).name.strip() if r else ""}
+        Tout, sim = {}, {}
+        for i in range(n):
+            for j in range(n):
+                if i == j:
+                    continue
+                a, b = ids[i], ids[j]
+                if T[i, j] <= -1:
+                    reason = "almost the same picture"
+                else:
+                    reason = (_short(why[i][j], f[a], f[b]) if why[i][j] and T[i, j] > 0.5 else None) or _pace_reason(f[a], f[b])
+                Tout[f"{a}-{b}"] = [round(float(T[i, j]), 2), reason]
+                if j > i and a in vec and b in vec:
+                    sim[f"{a}-{b}"] = round(float(vec[a] @ vec[b]), 2)
+        out = {"pool": ids, "photos": photos, "T": Tout, "sim": sim}
+        _table_cache[essay_id] = (key, dict(out))
+    pool_ids = out["pool"]
+    pk = (essay_id, tuple(sorted(pool_ids)), con.execute("SELECT COUNT(*), MAX(created_at) FROM pair_marks").fetchone()[:])
+    if _table_cache.get(("pairs", essay_id), (None,))[0] != pk:
+        _table_cache[("pairs", essay_id)] = (pk, [[p["a"], p["b"], p["reason"], p["score"], p["mark"]]
+                                                  for p in rank_pairs(con, pool_ids, limit=None, per_photo=3)])
+    out["pairs"] = _table_cache[("pairs", essay_id)][1]
+    ai = {p.get("photo_id"): p for p in (src.get("ai_review") or {}).get("photos", []) if p.get("photo_id")}
+    out["ai"] = {pid: {"verdict": a.get("verdict"), "note": a.get("note"), "caption": a.get("caption")} for pid, a in ai.items()}
+    out["reasons"] = {int(k): v for k, v in (src.get("reasons") or {}).items()}
+    out["review"] = {k: v for k, v in (src.get("ai_review") or {}).items() if k in ("overall", "opening", "ending", "at", "titles", "intro")}
+    return out

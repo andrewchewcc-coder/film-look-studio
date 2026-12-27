@@ -5,7 +5,8 @@ exactly as the Spreads view shows. Each photo is placed at 300 dpi from your bes
 largest graded JPG, else the RAW with your Grade-tab grade (or the essay's look) and its crop.
 Optional: a cover, captions (your titles), page numbers, an index page, 3 mm print bleed, and
 hero spreads: the strongest photos (about 1 in 8, craft.heroes) sit alone on a right-hand page
-with a blank page opposite, as Frank and Webb give their key pictures room.
+with a blank page opposite, as Frank and Webb give their key pictures room. Pairs clipped together on
+the light table always face each other (a blank page goes in before one when needed).
 
 The PDF is written page by page (each page a high-quality JPEG), so a 60-page book never needs
 more than one page in memory. Saved under ~/Pictures/Pyro Lab Essays; originals untouched.
@@ -277,6 +278,10 @@ def make_book(con, essay_id, size="a4-portrait", layout="border", cover=True, ca
         job["done"] += 1
 
     hero_ids = set(essay.craft_check(con, [i["photo_id"] for i in items])["heroes"]) if heroes else set()
+    # pairs (clipped together on the light table) always face each other: the first on a left-hand (even) page
+    units = essay.pair_units(essay.items(con, essay_id))
+    pair_first = {u[0]["photo_id"] for u in units if len(u) == 2}
+    hero_ids -= pair_first | {u[1]["photo_id"] for u in units if len(u) == 2}
 
     # photo pages: page 1 is a right-hand page; even pages are on the left
     n = 0
@@ -285,7 +290,8 @@ def make_book(con, essay_id, size="a4-portrait", layout="border", cover=True, ca
             if tmp:
                 shutil.rmtree(tmp, ignore_errors=True)
             return None
-        if it["photo_id"] in hero_ids and n % 2 == 1:          # a hero goes on the right, blank page opposite
+        if (it["photo_id"] in hero_ids and n % 2 == 1) or (it["photo_id"] in pair_first and n % 2 == 0):
+            # a hero goes on the right with a blank page opposite; a pair starts on the left
             n += 1
             kind_now[0], page_now[0] = "blank", n
             add(blank())
