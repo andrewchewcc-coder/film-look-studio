@@ -693,7 +693,9 @@
   .ltPrint.flash { outline: 4px solid #6fd28a; outline-offset: 2px; }
   .ltPrint.locked { cursor: default; }
   .ltPrint.locked::after { content: "🔒"; position: absolute; top: 9px; right: 9px; font-size: 12px; filter: drop-shadow(0 1px 2px #000); }
-  .ltPrint.flag::before { content: ""; position: absolute; top: 9px; left: 9px; width: 10px; height: 10px; border-radius: 50%; background: #f0a95a; box-shadow: 0 0 0 2px #0008; }
+  .ltPrint .fl { position: absolute; top: 9px; left: 9px; width: 10px; height: 10px; border-radius: 50%; background: #f0a95a; box-shadow: 0 0 0 2px #0008; cursor: help; z-index: 2; }
+  #ltKey .row { flex-basis: 100%; display: flex; gap: 8px 14px; flex-wrap: wrap; align-items: center; }
+  #ltKey .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; }
   .ltPrint .x, .ltPrint .lk { position: absolute; top: -8px; width: 20px; height: 20px; border-radius: 50%; border: 0; padding: 0; background: #333; color: #ddd; font-size: 11px; line-height: 20px; display: none; z-index: 2; }
   .ltPrint .x { right: -8px; } .ltPrint .lk { right: 16px; font-size: 10px; }
   .ltPrint:hover .x, .ltPrint:hover .lk { display: block; }
@@ -723,7 +725,7 @@
   .lt-mid { --lit: 46%; border: 1.5px solid #9a968e; }
   .lt-dark { --lit: 24%; border: 2.5px dashed #cfcac0; }
   #ltKey { display: flex; gap: 8px 14px; padding: 2px 4px 0; font-size: 11px; color: var(--muted); flex-wrap: wrap; align-items: center; }
-  #ltKey .k { display: inline-flex; align-items: center; gap: 5px; }
+  #ltKey .k { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
   #ltKey .sw { display: inline-block; width: 14px; height: 14px; border-radius: 2px; background-color: #2e2d2b; }
   #ltKey .sep { width: 1px; height: 14px; background: var(--line); }
   /* the table */
@@ -5335,8 +5337,10 @@ function ltPrint(id, where) {
   d.className = "ltPrint"; d.dataset.id = id;
   if (LT.sel === id) d.classList.add("sel");
   const ai = ltAi(id);
-  if ((ai && ai.verdict === "cut") || p.z < -1.2) d.classList.add("flag");
-  d.innerHTML = `<img src="${ltImg(id)}" draggable="false" alt="">`;
+  const flagWhy = [ai && ai.verdict === "cut" ? `Your AI editor said cut${ai.note ? ": " + ai.note : ""}` : "",
+    p.z < -1.2 ? "Weaker than most of the photos you chose (sharpness, exposure, people, and how it compares with the photos you usually pick)" : ""].filter(Boolean);
+  if (flagWhy.length) d.classList.add("flag");
+  d.innerHTML = `<img src="${ltImg(id)}" draggable="false" alt="">${flagWhy.length ? `<span class="fl" title="${esc("A weaker frame? Only a hint.\n" + flagWhy.join("\n"))}"></span>` : ""}`;
   if (where === "essay") {
     const k = ES.photos.indexOf(ph), n = ES.photos.length;
     if (ph.locked) d.classList.add("locked");
@@ -5415,7 +5419,7 @@ function ltRenderBoard(insertAt = null, without = [], clip = null) {
       j.className = "ltJoint " + kind + (ES.gap === k ? " gap" : "");
       const txt = !LT.data ? "" : kind === "dup" ? "⚠ almost the same picture side by side" : ltWhy(a, id);
       j.innerHTML = `<i></i>${txt ? `<span class="why">${esc(txt)}</span>` : ""}`;
-      j.title = "Click to see photos that would fit here";
+      j.title = ({ strong: "Strong link: the two photos rhyme or answer each other", ok: "Fine: they sit well together", weak: "Abrupt: a jump between these two (fine if you mean it)", dup: "Almost the same picture side by side" }[kind] || "") + "\nClick to see photos that would fit here";
       j.onclick = () => { ES.gap = at; esPanel("fill"); ltRenderBoard(); };
       cell.appendChild(j);
     }
@@ -5486,7 +5490,13 @@ function ltRenderRibbon() {
   $("ltKey").innerHTML = `<span class="k"><b style="color:var(--text)">Rhythm</b>&nbsp;· height = shot size (tall = wide view, short = close-up)</span><span class="sep"></span>` +
     used.map(a => sw("pt-" + a, a === "none" ? "no strong colour" : a)).join("") + `<span class="sep"></span>` +
     sw("lt-bright", "bright") + sw("lt-mid", "mid-tone") + sw("lt-dark", "dark") +
-    (rs.length ? `<span class="sep"></span><span class="k"><i class="sw" style="height:4px;background:#f0a95a"></i>same shot size 3+ in a row</span>` : "");
+    (rs.length ? `<span class="sep"></span><span class="k"><i class="sw" style="height:4px;background:#f0a95a"></i>same shot size 3+ in a row</span>` : "") +
+    `<span class="row"><span class="k"><b style="color:var(--text)">Dots between prints</b>&nbsp;· how one leads to the next</span><span class="sep"></span>` +
+    `<span class="k"><i class="dot" style="background:var(--accent)"></i>strong link</span>` +
+    `<span class="k"><i class="dot" style="background:#6c6a66;width:8px;height:8px"></i>fine</span>` +
+    `<span class="k"><i class="dot" style="background:#f0a95a"></i>abrupt jump</span>` +
+    `<span class="k"><i class="dot" style="background:var(--danger)"></i>almost the same picture</span><span class="sep"></span>` +
+    `<span class="k"><i class="dot" style="background:#f0a95a;width:9px;height:9px;box-shadow:0 0 0 2px #0008"></i>in a corner: weaker frame?</span><span class="k">· hover any dot for why</span></span>`;
 }
 function ltRenderGuide() {
   const o = ltIds(), n = o.length, C = [];

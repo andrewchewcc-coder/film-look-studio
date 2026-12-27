@@ -1,6 +1,6 @@
 # Pyro Lab (formerly Film Look Studio)
 
-Version in `filmlook/__init__.py` (`__version__`, now 0.2.0; shown in ⚙ Settings and About). Bump it for each
+Version in `filmlook/__init__.py` (`__version__`, now 0.2.1; shown in ⚙ Settings and About). Bump it for each
 release to friends. The Python package stays `filmlook`; the bundle id stays com.andrewchew.filmlookstudio (keeps
 WKWebView prefs and macOS permissions). Keychain service names are still "Film Look Studio – …" (internal).
 
@@ -256,7 +256,8 @@ error. Extend it when adding a tab, panel or button that calls the server.
 - Brief "Let the app decide" (`#brAuto` in Make an essay, `#ebAuto` in the essay's Brief; brief `auto: true`): `essay.choose` keeps adding the best next photo while its gain (`_score` − only the part of the likeness penalty above 0.5) is ≥ AUTO_BAR 0, at least AUTO_MIN 8 and at most AUTO_MAX 20 (locked count). The note says why it stopped; the saved brief keeps auto + the count chosen. Tuned on his essays (Dec 2026): 13 / 11 / 11 vs his 15 / 12 / 13; Fire Dragon (90-photo pool) hits 20.
 - Essays light table (Dec 2026, Stage 1 of the redesign; mock-ups in "../essay mock-ups/"): Strip / Wall show the essay as prints
   (`ltRender`, `.ltPrint`, `#esBoard` inside `#esZone`) with joints between them (gold strong rhyme, grey ok, orange abrupt, red
-  near-duplicate; click = Fill the gap there) and the rhythm bar `#ltRibbon` (height = shot size, colour = accent, fill lightness +
+  near-duplicate; click = Fill the gap there; hover title names the kind) and the rhythm bar `#ltRibbon` (key `#ltKey` also explains the joint dots and the
+  orange corner dot `.fl` = weaker frame: AI said cut or z < −1.2, its title says which) (height = shot size, colour = accent, fill lightness +
   outline = light). Below, `#ltTable` = every other photo of the essay's pool (replaces the Bench tab, which stays reachable only by
   code). Pointer-event drag on window listeners (`ltStartDrag` / `ltOnMove` / `ltOnUp`; gold insert line + `#ltHint`), FLIP glide
   (`ltFlip`). Titles are typed on the print's border (`ltEditTitle`; Tab / Shift+Tab next / previous, T key), saved via /order titles.
