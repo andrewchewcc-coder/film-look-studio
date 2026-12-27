@@ -130,3 +130,17 @@ def test_story_layout_matches_the_folio_theme():
     assert publish.story_date(["2023-05-02T10:00:00", "2023-11-20T10:00:00", None]) == "May – Nov 2023"
     assert publish.story_date(["2017-05-02T10:00:00", "2023-11-20T10:00:00"]) == "2017 – 2023"
     assert publish.story_date([]) == ""
+
+
+def test_web_names_carry_the_date_stem_the_theme_reads():
+    assert publish.web_name({"file": "02_Looking-at-you.jpg", "stem": "25-08-09-13-15-03"}) == "02_Looking-at-you_25-08-09-13-15-03.jpg"
+    assert publish.web_name({"file": "03_I-want.jpg", "stem": "IMG_1234"}) == "03_I-want.jpg"
+    assert publish.web_name({"file": "05_24-03-09-12-53-04-2.jpg", "stem": "24-03-09-12-53-04-2"}) == "05_24-03-09-12-53-04-2.jpg"
+
+
+def test_exiftool_is_found_without_homebrew_on_path(monkeypatch):
+    import os
+    from filmlook import engine
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")                 # what the Mac app gives the server
+    want = next((p for p in ("/opt/homebrew/bin/exiftool", "/usr/local/bin/exiftool") if os.path.exists(p)), None)
+    assert engine.exiftool_path() == (engine.shutil.which("exiftool") or want)

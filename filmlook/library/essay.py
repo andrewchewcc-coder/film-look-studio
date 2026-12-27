@@ -52,6 +52,40 @@ def full_export(con, photo_id, mounts=None):
     return next((p for p, size in there if size >= 0.4 * biggest), None)
 
 
+SMALL_PX = 1600                  # a graded JPG shorter than this on its long side looks soft full screen / in print (as Single frame warns)
+
+
+def export_row(con, photo_id):
+    """The graded JPG an essay exports: the newest one at least 40% the file size of the biggest (so not an
+    Instagram copy when a full-size export exists, as full_export). None if never exported."""
+    rows = con.execute("""SELECT drive_id, rel_path, size, exif FROM files WHERE photo_id=? AND role='export'
+                          AND kind='jpg' AND missing=0 ORDER BY mtime DESC""", (photo_id,)).fetchall()
+    if not rows:
+        return None
+    big = max(r["size"] for r in rows)
+    return next(r for r in rows if r["size"] >= 0.4 * big)
+
+
+def long_side(row):
+    """Pixels on the long side of a files row, from its EXIF (None if unknown)."""
+    try:
+        e = json.loads(row["exif"] or "{}")
+        return max(int(e.get("width") or 0), int(e.get("height") or 0)) or None
+    except (ValueError, TypeError):
+        return None
+
+
+def small_sources(con, photo_ids):
+    """{photo id: long side} for photos whose only usable graded JPG is small (under SMALL_PX)."""
+    out = {}
+    for pid in photo_ids:
+        row = export_row(con, pid)
+        px = long_side(row) if row else None
+        if px and px < SMALL_PX:
+            out[pid] = px
+    return out
+
+
 def _essay_thumb(photo_id, kind, path, key):
     """A 512 px copy of the display image on the internal disk (None if unavailable)."""
     ESSAY_THUMBS.mkdir(parents=True, exist_ok=True)
@@ -1491,5 +1525,6 @@ def table(con, essay_id):
     ai = {p.get("photo_id"): p for p in (src.get("ai_review") or {}).get("photos", []) if p.get("photo_id")}
     out["ai"] = {pid: {"verdict": a.get("verdict"), "note": a.get("note"), "caption": a.get("caption")} for pid, a in ai.items()}
     out["reasons"] = {int(k): v for k, v in (src.get("reasons") or {}).items()}
+    out["small"] = small_sources(con, pool_ids)
     out["review"] = {k: v for k, v in (src.get("ai_review") or {}).items() if k in ("overall", "opening", "ending", "at", "titles", "intro")}
     return out

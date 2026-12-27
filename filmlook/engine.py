@@ -307,9 +307,17 @@ def output_path(src, look_name, out_dir=None):
     return candidate
 
 
+def exiftool_path():
+    """exiftool: on PATH (the standalone app puts its own there), else Homebrew's. The Mac app starts the
+    server with the Mac's bare PATH (no /opt/homebrew/bin), so PATH alone missed it: from 24 Oct to
+    27 Dec 2026 exports and website uploads went out without their date and camera details."""
+    return shutil.which("exiftool") or next(
+        (p for p in ("/opt/homebrew/bin/exiftool", "/usr/local/bin/exiftool") if os.path.exists(p)), None)
+
+
 def copy_metadata(src, dst):
     """Copy EXIF/GPS etc. from the RAW into the JPEG with exiftool, if installed."""
-    exiftool = shutil.which("exiftool")
+    exiftool = exiftool_path()
     if not exiftool:
         return False
     subprocess.run(

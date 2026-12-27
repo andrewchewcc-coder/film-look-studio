@@ -693,6 +693,7 @@
   .ltPrint.flash { outline: 4px solid #6fd28a; outline-offset: 2px; }
   .ltPrint.locked { cursor: default; }
   .ltPrint.locked::after { content: "🔒"; position: absolute; top: 9px; right: 9px; font-size: 12px; filter: drop-shadow(0 1px 2px #000); }
+  .ltPrint .lowres { position: absolute; top: 7px; right: 8px; font-size: 10px; font-weight: 600; color: #fff; background: #b8452fdd; padding: 1px 6px; border-radius: 3px; cursor: help; z-index: 2; }
   .ltPrint .fl { position: absolute; top: 9px; left: 9px; width: 10px; height: 10px; border-radius: 50%; background: #f0a95a; box-shadow: 0 0 0 2px #0008; cursor: help; z-index: 2; }
   #ltKey .row { flex-basis: 100%; display: flex; gap: 8px 14px; flex-wrap: wrap; align-items: center; }
   #ltKey .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; }
@@ -5340,7 +5341,8 @@ function ltPrint(id, where) {
   const flagWhy = [ai && ai.verdict === "cut" ? `Your AI editor said cut${ai.note ? ": " + ai.note : ""}` : "",
     p.z < -1.2 ? "Weaker than most of the photos you chose (sharpness, exposure, people, and how it compares with the photos you usually pick)" : ""].filter(Boolean);
   if (flagWhy.length) d.classList.add("flag");
-  d.innerHTML = `<img src="${ltImg(id)}" draggable="false" alt="">${flagWhy.length ? `<span class="fl" title="${esc("A weaker frame? Only a hint.\n" + flagWhy.join("\n"))}"></span>` : ""}`;
+  const px = LT.data && LT.data.small && LT.data.small[id];
+  d.innerHTML = `<img src="${ltImg(id)}" draggable="false" alt="">${px ? `<span class="lowres" title="${esc(`Small file: its graded JPG is only ${px} px on the long side. Fine on a phone, but soft full screen, in the exported folder and in the book. Export it again at full size (Grade, or the program you graded it in).`)}">${px} px</span>` : ""}${flagWhy.length ? `<span class="fl" title="${esc("A weaker frame? Only a hint.\n" + flagWhy.join("\n"))}"></span>` : ""}`;
   if (where === "essay") {
     const k = ES.photos.indexOf(ph), n = ES.photos.length;
     if (ph.locked) d.classList.add("locked");
@@ -5550,6 +5552,8 @@ function ltRenderGuide() {
         other ? { label: `Slip it in after ${a + 2}`, fn: () => ltAdd(other.id, a + 2) } : null);
   });
   // what your AI editor wanted to cut
+  o.filter(id => LT.data.small && LT.data.small[id]).forEach(id =>
+    add("bad", `<b>Small file</b> for no. ${num(id)} ${ltMini([id])}: its graded JPG is only ${LT.data.small[id]} px long, so it looks soft full screen and in print. Export it again at full size.`));
   o.filter(id => ltAi(id) && ltAi(id).verdict && ltAi(id).verdict !== "keep").forEach(id =>
     add(ltAi(id).verdict === "cut" ? "bad" : "info", `<b>Your editor said “${esc(ltAi(id).verdict)}”</b> to no. ${num(id)} ${ltMini([id])}: ${esc(ltAi(id).note || "")}`,
         { label: "Take it out", fn: () => ltRemove(id) }));
@@ -5585,6 +5589,8 @@ function ltRenderSel() {
     ${LT.data ? `${LT_SCALE[p.scale]}${p.people ? ` · ${p.people} ${p.people === 1 ? "person" : "people"}` : ""}${p.accent ? ` · ${p.accent} accent` : ""}${p.gesture ? ` · ${esc(p.gesture)}` : ""}
     · ${p.z > 0.7 ? "one of the strongest" : p.z < -0.7 ? "one of the weaker" : "a solid frame"}` : ""}</div>`;
   if (ai && ai.verdict) h += `<div class="ai ${esc(ai.verdict)}"><b>Editor: ${esc(ai.verdict)}.</b> ${esc(ai.note || "")}${ai.caption ? `<br><span class="small">Caption idea: “${esc(ai.caption)}”</span>` : ""}</div>`;
+  const spx = LT.data && LT.data.small && LT.data.small[id];
+  if (spx) h += `<div class="ai cut"><b>Small file: ${spx} px.</b> Its graded JPG is only ${spx} px on the long side: fine on a phone, soft full screen, in the exported folder and in the book. Export it again at full size.</div>`;
   if (why.length) h += `<div class="small">Chosen because: ${esc(why.join(", "))}</div>`;
   const partner = k >= 0 ? ltPartner(id) : null;
   if (partner != null) h += `<div class="ai">📎 <b>Paired with no. ${ltNo(partner)}</b>: ${esc(ltPairWhy(id, partner))} <button id="ltSUnclip">Unclip</button></div>`;
@@ -6123,11 +6129,12 @@ async function fnReady() {
   try {
     const plan = await (await api(`/api/essays/${id}/plan`)).json();
     if (ES.id !== id || $("fnSheet").hidden) return;
-    const items = plan.items || plan, stale = items.filter(x => x.stale), off = items.filter(x => !x.online);
+    const items = plan.items || plan, stale = items.filter(x => x.stale), off = items.filter(x => !x.online), small = items.filter(x => x.small);
     const ungraded = items.filter(x => x.kind !== "graded").length;
     const sp = $("fnPlan"); if (!sp) return;
     const bits = [];
     if (stale.length) bits.push(`<span class="w">${stale.length} graded again since export · <a data-a="grade">open in Grade</a></span>`);
+    if (small.length) bits.push(`<span class="w" title="Fine on a phone, soft full screen, in the exported folder and in the book">${small.length === 1 ? "1 photo has" : small.length + " photos have"} only a small JPG (${small.map(x => `no. ${x.pos}: ${x.px} px`).join(", ")}) · export ${small.length === 1 ? "it" : "them"} again at full size</span>`);
     if (off.length) bits.push(`<span class="w">${off.length} on a drive that isn't plugged in${off[0].drive ? ` (${esc(off[0].drive)})` : ""}</span>`);
     bits.push(ungraded ? `<span>${ungraded} not graded yet: the essay's look is used</span>` : `<span>every photo graded</span>`);
     sp.outerHTML = bits.join("");
@@ -6499,7 +6506,7 @@ function esBookPanel(P) {
       <option value="8x10-portrait">8 × 10 in portrait</option><option value="8x10-landscape">8 × 10 in landscape</option></select><span id="bkZineSize" hidden></span>
       Photos <select id="bkLayout"><option value="border">One per page, white border</option><option value="full">Full-bleed (fill the page)</option></select></div>
     <div class="esRow"><label><input type="checkbox" id="bkCover" checked> Cover</label> <select id="bkCoverPhoto" title="Cover photo">${opts}</select>
-      <label><input type="checkbox" id="bkCaptions" checked> Captions (your titles)</label>
+      <label><input type="checkbox" id="bkCaptions" checked> Captions (your titles and the date taken)</label>
       <label><input type="checkbox" id="bkNumbers" checked> Page numbers</label>
       <label><input type="checkbox" id="bkIndex" checked> Index page</label>
       <label title="Adds 3 mm on every side, as online book printers ask"><input type="checkbox" id="bkBleed"> 3 mm bleed (online printers)</label>

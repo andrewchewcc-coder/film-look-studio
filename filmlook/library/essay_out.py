@@ -49,13 +49,14 @@ def plan_photos(con, photos):
     for n, (pid, title) in enumerate(photos, 1):
         prim = con.execute("""SELECT f.drive_id, f.rel_path, f.missing FROM photos p
                               JOIN files f ON f.id = p.primary_file_id WHERE p.id=?""", (pid,)).fetchone()
-        exp = con.execute("""SELECT drive_id, rel_path FROM files WHERE photo_id=? AND role='export'
-                             AND kind='jpg' AND missing=0 ORDER BY mtime DESC LIMIT 1""", (pid,)).fetchone()
+        exp = essay.export_row(con, pid)
         use = exp or prim
         kind = "graded" if exp else "raw"
         mount = mounts.get(use["drive_id"]) if use else None
         stale = bool(exp) and con.execute(f"SELECT 1 FROM photos p WHERE p.id=? AND {_STALE}", (pid,)).fetchone() is not None
+        px = essay.long_side(exp) if exp else None
         out.append({"pos": n, "photo_id": pid, "title": title or "", "kind": kind, "stale": stale,
+                    "px": px, "small": bool(px and px < essay.SMALL_PX),
                     "stem": Path(prim["rel_path"]).stem if prim else str(pid),
                     "src": str(Path(mount) / use["rel_path"]) if mount else None,
                     "drive": names.get(use["drive_id"]) if use else None,

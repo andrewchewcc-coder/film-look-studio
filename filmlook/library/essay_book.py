@@ -177,6 +177,19 @@ PRINTING_HOWTO = {
 
 # --- the book ---------------------------------------------------------------------------------
 
+def _caption(it, m):
+    """Your title and the date it was taken, as your website shows them: "Red wall · 27 Jul 2024"."""
+    from datetime import datetime
+    when = ""
+    if m and m["capture_time"]:
+        try:
+            d = datetime.fromisoformat(m["capture_time"][:19])
+            when = f"{d.day} {d:%b %Y}"
+        except ValueError:
+            pass
+    return " · ".join(x for x in ((it["title"] or "").strip(), when) if x)
+
+
 def make_book(con, essay_id, size="a4-portrait", layout="border", cover=True, captions=True,
               page_numbers=True, index=True, bleed=False, cover_photo=None, heroes=False, job=None,
               cancelled=lambda: False, poll=3.0, preview=False, printing="screen"):
@@ -304,7 +317,7 @@ def make_book(con, essay_id, size="a4-portrait", layout="border", cover=True, ca
             page.paste(_cover_crop(im, PW, PH), (0, 0))
             d = ImageDraw.Draw(page)
         else:
-            caption = (it["title"] or "").strip() if captions else ""
+            caption = _caption(it, meta.get(it["photo_id"])) if captions else ""
             room = round(cap_px * 2.6) if caption else 0
             ph = _fit(im, tw - 2 * margin, th - 2 * margin - room)
             x = bx + (tw - ph.width) // 2

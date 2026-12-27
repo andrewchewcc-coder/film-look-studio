@@ -229,12 +229,10 @@ def _save_web(im, src, strip_gps, dst):
     from . import engine
     im.save(dst, "JPEG", quality=90, subsampling=0, icc_profile=engine._SRGB_ICC)
     engine.copy_metadata(src, dst)
-    if strip_gps:
-        import shutil
-        exiftool = shutil.which("exiftool")
-        if exiftool:
-            subprocess.run([exiftool, "-q", "-q", "-overwrite_original", "-gps:all=", "-xmp:geotag=", str(dst)],
-                           check=False, capture_output=True)
+    exiftool = engine.exiftool_path()
+    if exiftool:                    # WordPress dates a photo by EXIF CreateDate (DateTimeDigitized) only: fill it from the capture time
+        subprocess.run([exiftool, "-q", "-q", "-overwrite_original", "-CreateDate<DateTimeOriginal",
+                        *(["-gps:all=", "-xmp:geotag="] if strip_gps else []), str(dst)], check=False, capture_output=True)
 
 
 def upload_media(path, title, alt, s=None, password=None, caption=None):
@@ -255,6 +253,19 @@ def upload_media(path, title, alt, s=None, password=None, caption=None):
     spectra = {k: size(v) for k, v in sizes.items() if k in SPECTRA_SIZES}
     spectra["full"] = size({"source_url": m["source_url"], "width": md.get("width"), "height": md.get("height")})
     return {"id": m["id"], "url": m["source_url"], "thumb": thumb, "sizes": spectra, "alt": alt, "link": m.get("link", "")}
+
+
+def web_name(item):
+    """The uploaded file's name: the export name ("02_Looking-at-you.jpg") plus the camera-style date stem when the
+    photo has one ("02_Looking-at-you_25-08-09-13-15-03.jpg"). The theme reads a frame's date from its file name first
+    (then from the photo's EXIF, which WordPress doesn't always keep), and ignores names with long numbers as titles;
+    the media title stays your title, so captions are unchanged."""
+    import re
+    f = Path(item["file"])
+    stem = item.get("stem") or ""
+    if re.search(r"(?<!\d)\d{2}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}(?!\d)", stem) and stem not in f.stem:
+        return f"{f.stem}_{stem}{f.suffix}"
+    return f.name
 
 
 def upload_essay(con, essay_id, job=None, cancelled=lambda: False, poll=3.0):
@@ -293,7 +304,7 @@ def upload_essay(con, essay_id, job=None, cancelled=lambda: False, poll=3.0):
             if cancelled():
                 return None
             job["current"] = f"preparing {it['file']}"
-            dst = Path(tmp) / it["file"]
+            dst = Path(tmp) / web_name(it)
             prepare_image(con, it, recipe, size, strip, dst)
             files.append((it, dst))
             job["done"] += 1

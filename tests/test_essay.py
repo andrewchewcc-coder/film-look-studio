@@ -282,3 +282,19 @@ def test_a_pair_slide_puts_both_side_by_side(tmp_path):
     Image.new("RGB", (200, 300), (0, 0, 255)).save(tmp_path / "b.jpg")
     out = Image.open(essay_out.pair_slide(tmp_path / "a.jpg", tmp_path / "b.jpg", tmp_path, edge=1000))
     assert out.width <= 1000 and out.getpixel((5, out.height // 2))[0] > 200 and out.getpixel((out.width - 5, out.height // 2))[2] > 200
+
+
+def test_a_small_only_jpg_is_flagged_and_a_web_copy_never_beats_the_full_export():
+    import json
+    import sqlite3
+    con = sqlite3.connect(":memory:"); con.row_factory = sqlite3.Row
+    con.execute("CREATE TABLE files (drive_id, rel_path, kind, role, photo_id, size, mtime, exif, missing DEFAULT 0)")
+    ex = lambda w, h: json.dumps({"width": w, "height": h})
+    # photo 1: only an Instagram copy (880 px) -> small
+    con.execute("INSERT INTO files VALUES (1,'a-IG.jpg','jpg','export',1,400000,10,?,0)", (ex(880, 585),))
+    # photo 2: a full export, then a newer small web copy -> the full one is used, not small
+    con.execute("INSERT INTO files VALUES (1,'b.jpg','jpg','export',2,9000000,10,?,0)", (ex(6000, 4000),))
+    con.execute("INSERT INTO files VALUES (1,'b-IG.jpg','jpg','export',2,500000,20,?,0)", (ex(1080, 720),))
+    # photo 3: never exported -> not flagged (the RAW is rendered)
+    assert essay.export_row(con, 2)["rel_path"] == "b.jpg"
+    assert essay.small_sources(con, [1, 2, 3]) == {1: 880}

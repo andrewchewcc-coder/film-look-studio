@@ -1,6 +1,6 @@
 # Pyro Lab (formerly Film Look Studio)
 
-Version in `filmlook/__init__.py` (`__version__`, now 0.2.1; shown in ⚙ Settings and About). Bump it for each
+Version in `filmlook/__init__.py` (`__version__`, now 0.2.2; shown in ⚙ Settings and About). Bump it for each
 release to friends. The Python package stays `filmlook`; the bundle id stays com.andrewchew.filmlookstudio (keeps
 WKWebView prefs and macOS permissions). Keychain service names are still "Film Look Studio – …" (internal).
 
@@ -111,7 +111,7 @@ full-resolution JPGs. Owner: Andrew (street photographer, Leica Q3 43, macOS).
   undo, versions. `essay_out.py`: PDF contact sheet (thumbnails, works offline) and numbered export
   (01_title.jpg: graded JPG resized, else RAW + essay look + crop via `engine.render_full`) into a
   new folder under ~/Pictures/Pyro Lab Essays; waits while a drive is offline. `essay_book.py`:
-  print-ready book PDF (A4 / 8x10, portrait / landscape; border or full-bleed; cover, captions, page
+  print-ready book PDF (A4 / 8x10, portrait / landscape; border or full-bleed; cover, captions (title · date taken, as the website: `_caption`), page
   numbers, index, 3 mm bleed with TrimBox) following the spreads, 300 dpi, streamed page by page
   (own tiny PDF writer, one JPEG per page). `printing`: screen / printer (cover + inside pages files) / duplex /
   zine-a5 / zine-a4 (`reading_order` adds the blank inside cover; `imposition` = booklet order, portrait pages
@@ -184,6 +184,10 @@ full-resolution JPGs. Owner: Andrew (street photographer, Leica Q3 43, macOS).
   applies it as one undo step.
   Alt text: Publish → Write alt text with Claude (`essay_ai.write_alt_text`, one request for the essay, effort low) →
   publish.alt {photo_id: text}, editable in the Publish panel; Upload as draft sets each photo's WordPress alt_text from it.
+- exiftool: always via `engine.exiftool_path()` (PATH, else Homebrew). The Mac app gives the server the Mac's bare PATH, so
+  `shutil.which` alone missed Homebrew's: 24 Oct – 27 Dec 2026 the app's exports (115 in graded/) and website uploads had no EXIF
+  (no date / camera). Website uploads: `publish.web_name` adds the camera-style date stem to the file name (the theme's `ac_frame_ts`
+  reads the date from the name first), and `_save_web` sets CreateDate from DateTimeOriginal (WordPress's created_timestamp).
 - PyTorch model calls must go through `vision` (one at a time: concurrent MPS use segfaults).
 - The app's open folder / collection is global server state: test on another port (e.g. 8766).
 - Library CLI: `./studio library add|scan|status|search|folders`.
@@ -301,6 +305,9 @@ error. Extend it when adding a tab, panel or button that calls the server.
   `put_grade` / `put` only move `updated_at` when the grade / crop really changes. Shown as the amber G↻ badge + Graded filter "Edited since export" in the
   Library, "re-export" chip + filter in Grade (`/api/state` `stale`, `edits.stale_names`), counted as to-do by Grade picks, and warned about in Essays → Output →
   JPG folder (`essay_out.plan` item `stale`, button opens them in Grade).
+  Small graded JPGs: `essay.export_row` (= the export an essay uses: newest ≥40% of the biggest's size, as `full_export`, so a newer -IG copy
+  never wins), `small_sources` / plan item `small` + `px` (long side < `SMALL_PX` 1600, from EXIF): red "880 px" tag on the print (`.lowres`),
+  Selected print + guide line, Finish ready-check line. Dec 2026: "Looking at you" (25-08-09-13-15-03) only had an 880 px -IG export.
   Content beats time: `server._settle` (after /api/grade, /api/grade/copy, /api/edit; answer `stale`) compares the current grade + crop with the newest
   full-size export's `.recipe.json` (`exported.matches`); equal → `edits.settle_to_export` dates grade / crop 1 s before the JPG (not stale); a reset to
   plain on an exported photo keeps a plain grades row (`keep_plain_grade`) so it still counts as changed. Exports now save `grade` {look, adjust} in the
