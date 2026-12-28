@@ -275,6 +275,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     @objc func zoomOut(_ s: Any?) { web.pageZoom = max(0.6, web.pageZoom - 0.1) }
     @objc func zoomReset(_ s: Any?) { web.pageZoom = 1.0 }
     @objc func openInBrowser(_ s: Any?) { NSWorkspace.shared.open(appURL) }
+    @objc func gettingStarted(_ s: Any?) { web.evaluateJavaScript("window.guideOpen && guideOpen()", completionHandler: nil) }
     @objc func showLog(_ s: Any?) {
         NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory() + "/Library/Logs/\(appName).log"))
     }
@@ -309,6 +310,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
             item("Minimise", #selector(NSWindow.performMiniaturize(_:)), "m"),
             item("Zoom", #selector(NSWindow.performZoom(_:)))])
         sub("Help", [
+            item("Getting Started", #selector(gettingStarted(_:)), target: self), .separator(),
             item("Open in Browser Instead", #selector(openInBrowser(_:)), target: self),
             item("Show Log", #selector(showLog(_:)), target: self)])
         NSApp.mainMenu = main

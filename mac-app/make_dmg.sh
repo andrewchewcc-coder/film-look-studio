@@ -45,6 +45,8 @@ Pyro Lab $VERSION — for Macs with Apple Silicon (M1 or later), macOS 13 or new
 3. Open System Settings › Privacy & Security, scroll down: "Pyro Lab was blocked…"
    Click Open Anyway, then Open. You only do this once.
 4. When it asks to use your folders or external drives, click Allow.
+5. A short Getting started guide opens the first time: the workflow in six steps.
+   See it again any time with Help › Getting Started, or the ? button.
 
 Pyro Lab only reads your photos: it never changes, moves or deletes them.
 The first library scan downloads the picture-search model once (about 1.5 GB).

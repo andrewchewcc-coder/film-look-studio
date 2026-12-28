@@ -53,6 +53,22 @@
   #actPop button { padding: 2px 8px; font-size: 12px; margin-top: 3px; }
   #setBox, #keysBox { position: fixed; inset: 0; background: #000b; display: flex; align-items: center; justify-content: center; z-index: 25; padding: 16px; }
   #setBox[hidden], #keysBox[hidden], #actPop[hidden] { display: none; }
+  /* Getting started: the workflow in six steps (first open, ? → Getting started, Help menu, ⌘K) */
+  #guideBox { position: fixed; inset: 0; background: #000b; display: flex; align-items: center; justify-content: center; z-index: 26; padding: 16px; }
+  #guideBox[hidden] { display: none; }
+  #guideBox .box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; width: min(720px, 100%); max-height: 90vh; overflow-y: auto; }
+  #guideBox h2 { margin: 0 0 4px; font-size: 20px; }
+  #guideBox .lead { color: var(--muted); margin: 0 0 16px; line-height: 1.5; }
+  #guideBox ol { list-style: none; padding: 0; margin: 0; counter-reset: g; }
+  #guideBox ol > li { counter-increment: g; display: grid; grid-template-columns: 30px 1fr auto; gap: 4px 12px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); }
+  #guideBox ol > li::before { content: counter(g); width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #000; font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+  #guideBox ol > li b { color: var(--text); }
+  #guideBox ol > li p { margin: 2px 0 0; color: var(--muted); line-height: 1.5; font-size: 13px; }
+  #guideBox ol > li button { white-space: nowrap; font-size: 12px; }
+  #guideBox .know { background: var(--card); border-radius: 8px; padding: 10px 14px; margin-top: 14px; font-size: 13px; line-height: 1.55; color: var(--muted); }
+  #guideBox .know b { color: var(--text); }
+  #guideBox .know ul { margin: 4px 0 0; padding-left: 18px; }
+  #guideBox .foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 16px; }
   /* ⌘K: go anywhere */
   #goBox { position: fixed; inset: 0; background: #0008; z-index: 30; display: flex; justify-content: center; align-items: flex-start; padding: 12vh 16px 16px; }
   #goBox[hidden] { display: none; }
@@ -939,8 +955,26 @@ body.nopub #lbPublish, body.nopub #esPanelTabs [data-p="publish"], body.nopub #e
   <div id="setBackupMsg" class="small"></div>
 </div></div>
 <div id="goBox" hidden><div class="box"><input id="goQ" placeholder="Go to a shoot, an essay, a cull or a command…" spellcheck="false" autocomplete="off"><div id="goList"></div></div></div>
+<div id="guideBox" hidden><div class="box">
+  <h2>Getting started with Pyro Lab</h2>
+  <p class="lead">From memory card to finished photo essay, in six steps. Each tab along the top is one step, in this order. Your photos stay where they are: Pyro Lab only reads them, and adds only new files.</p>
+  <ol>
+    <li><div><b>Import</b> · copy a memory card<p>Put the card in the reader. Pyro Lab copies the new photos into a dated folder for each shoot, names them by the time they were taken, and checks every copy. The card itself is only read, never changed.</p></div><button data-go="imp">Take me there</button></li>
+    <li><div><b>Library</b> · all your photos in one place<p>In ⚙ Settings, add the folders where your photos already live, then Scan. Browse by shoot, or search in plain words: “red umbrella”, “rain at night”, “2024 Chinatown”.</p></div><button data-go="lib">Take me there</button></li>
+    <li><div><b>Cull</b> · keep the best of a shoot<p>Similar frames are grouped together and the strongest one is suggested. Press <b>P</b> to pick, <b>X</b> to reject, then move to the next group.</p></div><button data-go="cull">Take me there</button></li>
+    <li><div><b>Grade</b> · give it a film look<p>Choose a look (Portra, Tri-X, Kodachrome…), adjust light and colour, and Export. The JPG goes in a <i>graded</i> folder beside the photo; the original is never changed.</p></div><button data-go="grade">Take me there</button></li>
+    <li><div><b>Essays</b> · tell a story with your photos<p>In the Library, select some photos (or a whole shoot) and click <b>Make an essay</b>. Then drag prints around the light table, title them, and clip two together as a pair. The dots between prints show how one photo leads to the next.</p></div><button data-go="essay">Take me there</button></li>
+    <li><div><b>Finish…</b> · share it<p>In an essay, Finish… makes a folder of numbered JPGs, a book PDF ready to print, or a contact sheet.</p></div><button data-go="essay">Take me there</button></li>
+  </ol>
+  <div class="know"><b>Good to know</b><ul>
+    <li>The first scan downloads the search model once (about 1.4 GB), so it takes a while. After that it's quick.</li>
+    <li>Keys are the same in every tab: <b>P</b> pick, <b>X</b> reject, <b>1–5</b> stars, <b>← →</b> previous / next, <b>⌘K</b> go anywhere, <b>?</b> all the keys.</li>
+    <li>Pyro Lab works with RAW files (DNG, RAF and others) and JPGs, on Apple Silicon Macs (M1 or later).</li>
+  </ul></div>
+  <div class="foot"><span class="small">See this again any time: <b>?</b> → Getting started, or Help → Getting started.</span><span><button id="guideKeys">Keyboard shortcuts</button> <button id="guideClose" class="primary">Start</button></span></div>
+</div></div>
 <div id="keysBox" hidden><div class="box">
-  <div class="setHead"><h3>Keyboard shortcuts</h3><button id="keysClose">Close</button></div>
+  <div class="setHead"><h3>Keyboard shortcuts</h3><span><button id="keysGuide">Getting started</button> <button id="keysClose">Close</button></span></div>
   <div class="keysGrid">
     <div><h4>Anywhere</h4><p><b>⌘K</b> go to a shoot, essay, cull or command<br><b>?</b> this list</p></div>
     <div><h4>Marking (Library, viewer, Cull, Grade)</h4><p><b>P</b> pick · <b>X</b> reject · <b>U</b> unmark<br><b>0–5</b> stars (0 clears; in Grade 0 is Fit, so press the same star again)<br><b>V</b> black &amp; white preview (Library viewer, Cull, Grade)<br><b>N</b> not now (Worth a second look)</p></div>
@@ -2402,6 +2436,7 @@ function fillSelect(sel, values, keep) {
 
 async function loadLib() {
   const st = await (await api("/api/library/state")).json();
+  L.noRoots = !st.roots.length;
   fillSelect($("fCamera"), st.facets.cameras, true);
   tagsLoad();
   L.shoots = await (await api("/api/browse/shoots")).json();
@@ -2666,7 +2701,11 @@ async function runSearch(more = false, atLeast = 0) {
   const byName = res.understood && res.understood.name;
   $("lbSub").textContent = byName ? `${L.total.toLocaleString()} photo${L.total === 1 ? "" : "s"} with “${byName}” in the file name` : tagOnly ? `${L.total.toLocaleString()} photos tagged ${res.understood.tags.map(t => `“${t}”`).join(" and ")} · ${order}` : p.q || L.like.length ? `${(res.strong || 0).toLocaleString()} clear matches for ${asked}${understood(res.understood)}${L.like.length || L.unlike.length ? " · steered by your choices" : ""} · best match first` : `${L.total.toLocaleString()} photos · ${order}`;
   $("libEmpty").hidden = L.total > 0;
-  $("libEmpty").textContent = L.total ? "" : "No photos match. Try other words or loosen the filters.";
+  if (!L.total && L.noRoots) {
+    $("libEmpty").innerHTML = `Your Library is empty.<br><br>New photos on a memory card: start in <a href="#" data-go="imp">Import</a>.<br>Photos already on your Mac or a drive: <a href="#" data-go="set">⚙ Settings → Add folder…</a>, then Scan.<br><br><a href="#" data-go="guide">How Pyro Lab works</a>`;
+    $("libEmpty").querySelectorAll("a[data-go]").forEach(a => a.onclick = (e) => { e.preventDefault();
+      a.dataset.go === "imp" ? setTab("imp") : a.dataset.go === "guide" ? guideOpen() : $("setBtn").click(); });
+  } else $("libEmpty").textContent = L.total ? "" : "No photos match. Try other words or loosen the filters.";
   lbCount(); lbNoteDeleted(); lbCullButton(); lbRecheck();
 }
 // Day headers in the plain (unsearched) Library: "Sun 4 May 2025 · Test shoot" above each day's photos.
@@ -7178,6 +7217,7 @@ function goStatic() {
     { label: "Essays", kind: "Tab", run: () => setTab("essay") },
     { label: "Settings", kind: "Command", run: () => openSettings() },
     { label: "Keyboard shortcuts", kind: "Command", run: () => { $("keysBox").hidden = false; } },
+    { label: "Getting started (how to use Pyro Lab)", kind: "Command", run: guideOpen },
     { label: "Scan for new photos", kind: "Command", run: () => { setTab("lib"); $("scanBtn").click(); } },
     { label: "Open a folder…", kind: "Command", run: () => { setTab("grade"); $("open").click(); } },
     { label: "Black & white preview", kind: "Command", run: () => { if (gr()) gradeBW(); else if (!$("cullView").hidden) cuBW(); } },
@@ -7234,9 +7274,24 @@ document.addEventListener("keydown", (e) => {
   if ((e.metaKey || e.ctrlKey) && (e.key === "k" || e.key === "K")) { e.preventDefault(); $("goBox").hidden ? goOpen() : goClose(); }
 }, true);
 $("keysClose").onclick = () => { $("keysBox").hidden = true; };
+// --- Getting started: shown once on the first open (fls.guideSeen), then from ? / Help / ⌘K
+function guideOpen() { $("keysBox").hidden = true; $("guideBox").hidden = false; }
+function guideClose() { $("guideBox").hidden = true; try { localStorage.setItem("fls.guideSeen", "1"); } catch (e) {} }
+window.guideOpen = guideOpen;
+$("guideClose").onclick = guideClose;
+$("guideKeys").onclick = () => { guideClose(); $("keysBox").hidden = false; };
+$("keysGuide").onclick = guideOpen;
+$("guideBox").onclick = (e) => { if (e.target.id === "guideBox") guideClose(); };
+$("guideBox").querySelectorAll("button[data-go]").forEach(b => b.onclick = () => { guideClose(); setTab(b.dataset.go); });
+window.addEventListener("keydown", (e) => {          // while the guide is open, keys don't reach the tabs behind it (window capture runs first)
+  if ($("guideBox").hidden) return;
+  e.stopImmediatePropagation();
+  if (e.key === "Escape") guideClose();
+}, true);
+try { if (!localStorage.getItem("fls.guideSeen")) setTimeout(guideOpen, 600); } catch (e) {}
 $("keysBox").onclick = (e) => { if (e.target.id === "keysBox") $("keysBox").hidden = true; };
 document.addEventListener("keydown", (e) => {
-  if (e.key === "?" && !typing(e)) { e.preventDefault(); $("keysBox").hidden = !$("keysBox").hidden; }
+  if (e.key === "?" && !typing(e) && $("guideBox").hidden) { e.preventDefault(); $("keysBox").hidden = !$("keysBox").hidden; }
   else if (e.key === "Escape") { $("keysBox").hidden = true; $("setBox").hidden = true; $("actPop").hidden = true; $("noteHist").hidden = true; }
 });
 

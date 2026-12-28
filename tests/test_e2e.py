@@ -112,6 +112,16 @@ def test_click_through_every_tab(app):
         page.wait_for_timeout(2500)
         tab = lambda name: page.get_by_role("button", name=name, exact=True).first.click()
 
+        # Getting started: shown on the first open, a step's button goes to its tab, then not again
+        assert page.is_visible("#guideBox") and "six steps" in page.inner_text("#guideBox")
+        page.locator('#guideBox button[data-go="lib"]').click()
+        assert not page.is_visible("#guideBox") and page.is_visible("#libView")
+        page.reload(); page.wait_for_timeout(2000)
+        assert not page.is_visible("#guideBox")
+        page.click("#keysBtn"); page.click("#keysGuide"); assert page.is_visible("#guideBox")
+        page.keyboard.press("p")                                      # keys don't reach the tab behind it
+        page.keyboard.press("Escape"); assert not page.is_visible("#guideBox")
+
         # Import: the pretend card into a temp folder, checked copies, then the new shoot in the Library
         page.evaluate(f"""async () => {{ setTab("imp"); await new Promise(r => setTimeout(r, 1000));
             IM.into = {json.dumps(app['dest'])}; imIntoFill(); $("imInto").value = IM.into; $("imShoot").value = "E2E import";
@@ -371,6 +381,7 @@ def test_single_frame_from_library_grade_and_essays(app):
             page = browser.new_page(viewport={"width": 1400, "height": 900})
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.on("dialog", lambda d: (asked.append(d.message), d.accept()))
+            page.add_init_script("localStorage.setItem('fls.guideSeen', '1')")
             page.goto(app["url"])
             page.wait_for_timeout(2000)
             page.get_by_role("button", name="Library", exact=True).first.click()
@@ -441,6 +452,7 @@ def test_single_back_to_a_jpg_from_another_program(app):
         page = browser.new_page(viewport={"width": 1400, "height": 900})
         asked = []
         page.on("dialog", lambda d: (asked.append(d.message), d.accept()))
+        page.add_init_script("localStorage.setItem('fls.guideSeen', '1')")
         page.goto(app["url"])
         page.wait_for_function("S.photos && S.photos.length && S.current && S.edit")
         name = page.evaluate("""async () => {

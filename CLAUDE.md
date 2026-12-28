@@ -1,6 +1,6 @@
 # Pyro Lab (formerly Film Look Studio)
 
-Version in `filmlook/__init__.py` (`__version__`, now 0.2.2; shown in ⚙ Settings and About). Bump it for each
+Version in `filmlook/__init__.py` (`__version__`, now 0.2.3; shown in ⚙ Settings and About). Bump it for each
 release to friends. The Python package stays `filmlook`; the bundle id stays com.andrewchew.filmlookstudio (keeps
 WKWebView prefs and macOS permissions). Keychain service names are still "Film Look Studio – …" (internal).
 
@@ -217,6 +217,11 @@ error. Extend it when adding a tab, panel or button that calls the server.
   `masks._shape_alpha` and the page's `shapeAlpha`, keep them identical). They use the same four sliders as the automatic masks
   (`recipes._mask_entry` validates; `masks.alphas` renders previews, tiles and export strips). Painting UI: `PT` / `PB`, `paintSync`, `#paintCv`
   over `#big`; [ ] size, X erase, Esc done. Paste grade / copy to ticked drop brush masks (they only fit their own photo).
+- Getting started (`#guideBox`, `guideOpen` / `guideClose`, z 26): the workflow in six steps (Import → Library → Cull → Grade → Essays → Finish), each with
+  Take me there (`setTab`). Opens once on the first open (localStorage fls.guideSeen), then from ? → Getting started (`#keysGuide`), Help › Getting Started
+  (Swift `gettingStarted` → `window.guideOpen()`) and ⌘K. Keys are swallowed while it's open (window capture). No Claude features in it (Andrew's choice:
+  keep it simple for friends). An empty Library (no folders, `L.noRoots`) shows links to Import / ⚙ Settings → Add folder / the guide. e2e tests set
+  fls.guideSeen with add_init_script, except every_tab, which checks the first-open guide.
 - One notice area: every message goes to `#notice` (top centre; `notifyFrom` / `notify` / `noteAlert`, `status()` is a thin wrapper), kept in the 🔔 history
   (`NOTE.hist`). The old message elements (`NOTE_SINKS`: lbNote, esNote, cuStartMsg, brMsg, aeMsg, setBackupMsg, esPdfMsg, aiGradeNote, pbSaved, status) are
   sinks: `$(id)` installs a textContent / innerHTML setter on them that notifies instead, so old code works unchanged (HTML with buttons works too; buttons
