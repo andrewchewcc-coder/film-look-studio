@@ -2893,11 +2893,13 @@ function cell(r, i) {
     if (L.selPrev) { L.sel = L.selPrev; document.querySelectorAll("#grid .cell").forEach(c => c.classList.toggle("sel", L.sel.has(+c.dataset.id))); lbCount(); }
     lbOpenViewer(+d.dataset.i);
   };
-  d.querySelectorAll(".acts [data-f]").forEach(b => b.onclick = (e) => { e.stopPropagation(); libMark([r], { flag: b.dataset.f || null }); });
+  // a button on a selected photo marks the whole selection (like the P / X / U keys); on any other photo, just that one
+  const group = () => L.sel.has(r.id) && L.sel.size > 1 ? L.photos.filter(x => L.sel.has(x.id)) : [r];
+  d.querySelectorAll(".acts [data-f]").forEach(b => b.onclick = (e) => { e.stopPropagation(); libMark(group(), { flag: b.dataset.f || null }); });
   const nn = d.querySelector(".acts [data-n]");
   if (nn) nn.onclick = (e) => { e.stopPropagation(); lbNotNow([r]); };
   d.querySelectorAll(".acts [data-r]").forEach(b => b.onclick = (e) => {
-    e.stopPropagation(); const n = +b.dataset.r; libMark([r], { rating: r.my_rating === n ? 0 : n });
+    e.stopPropagation(); const n = +b.dataset.r; libMark(group(), { rating: r.my_rating === n ? 0 : n });
   });
   d.querySelectorAll(".steer button").forEach(b => { b.ondblclick = (e) => e.stopPropagation();
     b.onclick = (e) => { e.stopPropagation(); lbSteer(r.id, b.dataset.like !== undefined ? "like" : "unlike"); }; });
@@ -2919,6 +2921,7 @@ async function libMark(rs, change) {
       r.mark = m.flag; r.my_rating = m.rating; lbRedraw(r);
     } catch (e) { $("lbNote").textContent = "Couldn't save: " + e.message; }
   }
+  if (rs.length > 1) $("lbNote").textContent = `Marked ${rs.length} photos: ` + (change.flag === "pick" ? "picked" : change.flag === "reject" ? "rejected" : change.flag === null ? "unmarked" : change.rating ? "★".repeat(change.rating) : "stars cleared");
   lbCount();                                  // the "Grade picks (n)" count follows your marks
   if (L.view != null) { L.zoomed ? lbViewPanel(L.photos[L.view]) : lbViewRender(); }   // stay zoomed while marking
 }

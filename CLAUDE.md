@@ -1,6 +1,6 @@
 # Pyro Lab (formerly Film Look Studio)
 
-Version in `filmlook/__init__.py` (`__version__`, now 0.2.3; shown in ⚙ Settings and About). Bump it for each
+Version in `filmlook/__init__.py` (`__version__`, now 0.2.4; shown in ⚙ Settings and About). Bump it for each
 release to friends. The Python package stays `filmlook`; the bundle id stays com.andrewchew.filmlookstudio (keeps
 WKWebView prefs and macOS permissions). Keychain service names are still "Film Look Studio – …" (internal).
 
@@ -259,6 +259,7 @@ error. Extend it when adding a tab, panel or button that calls the server.
   name (`pairing._own_shot`, -NN) is its own photo unless times are identical and an editor wrote it (checked: no change to his library).
 - Grade ticking (`tickThumb(name, on, range)`): the checkbox, ⌘-click a photo or T ticks; Shift-click ticks every photo shown between the last one ticked
   (`S.lastTick`) and this one. Export → Copy grade + export ticked (`#copyExport`) = `/api/grade/copy` onto the ticked others, then `exportNames(ticked, own=true)`.
+- Library cells: the ✓ ✕ ↺ and star buttons on a photo that is part of a multi-selection mark the whole selection (same as the P / X / U / 0–5 keys; `group()` in `cell()`), with a "Marked n photos" notice; on an unselected photo they mark just that one.
 - Keys are the same across tabs: P / X / U / 1–5 mark in Library, Cull and Grade (Grade: `gradeMark` → `POST /api/mark_file`; 0 stays Fit there), ← → previous / next (Grade: `gradeStep`, follows the strip filter),
   V = black & white preview (Library viewer `lbBW`, Cull `cuBW`, Grade `gradeBW`), Z zoom, ? shortcuts. ⌘K = go anywhere (`goOpen`: tabs, commands, Library views, shoots from `#lbWhere`, essays, culls).
 - Essays → Arrange → Pairs: Side by side (`esSideBySide`, returns false when nothing could move; says so when they already face) switches to Spreads and outlines the two pages (`esFlash(ids, view)`; the outline lives in `ES.flash` and `esFlashMarks` re-applies it after every `esRender`, because `esTransitions` redraws when the spread notes arrive). Clicking a pair's photos outlines them in the current view.

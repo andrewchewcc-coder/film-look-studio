@@ -475,3 +475,34 @@ def test_single_back_to_a_jpg_from_another_program(app):
     assert r["before"] and not r["stale"] and r["hidden"] and not r["server"], r
     assert r["look"] == "neutral" and not r["crop"], r
     assert len(asked) == 1 and "wasn't made in Pyro Lab" in asked[0], asked
+
+
+def test_library_buttons_mark_the_whole_selection(app):
+    """Select a few photos, click ✕ on one of them: every selected photo is rejected (like the X key), then ↺ unmarks them."""
+    from playwright.sync_api import sync_playwright
+    os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(BROWSERS)
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1400, "height": 900})
+        page.add_init_script("localStorage.setItem('fls.guideSeen', '1')")
+        page.goto(app["url"]); page.wait_for_timeout(2000)
+        page.evaluate('setTab("lib")'); page.wait_for_timeout(2500)
+        idx = page.evaluate("L.photos.map((r, i) => [i, r]).filter(([i, r]) => !r.mark).slice(0, 3).map(([i]) => i)")
+        assert len(idx) == 3, idx
+        cells = [page.locator(f'#grid .cell[data-i="{i}"]') for i in idx]
+        cells[0].click(); cells[1].click(modifiers=["Meta"]); cells[2].click(modifiers=["Meta"])
+        assert page.evaluate("L.sel.size") == 3
+        cells[1].hover(); cells[1].locator('.acts button[data-f="reject"]').click(); page.wait_for_timeout(1500)
+        marks = page.evaluate(f"{idx}.map(i => L.photos[i].mark)")
+        assert marks == ["reject"] * 3, marks
+        assert page.evaluate("L.sel.size") == 3 and "Marked 3 photos: rejected" in page.inner_text("#notice")
+        page.locator(f'#grid .cell[data-i="{idx[0]}"]').hover()
+        page.locator(f'#grid .cell[data-i="{idx[0]}"] .acts button[data-f=""]').click(); page.wait_for_timeout(1500)
+        assert page.evaluate(f"{idx}.map(i => L.photos[i].mark)") == [None] * 3
+        # a button on a photo outside the selection marks only that photo
+        page.evaluate("lbClearSel()")
+        page.locator(f'#grid .cell[data-i="{idx[2]}"]').hover()
+        page.locator(f'#grid .cell[data-i="{idx[2]}"] .acts button[data-f="reject"]').click(); page.wait_for_timeout(1000)
+        assert page.evaluate(f"{idx}.map(i => L.photos[i].mark)") == [None, None, "reject"]
+        page.locator(f'#grid .cell[data-i="{idx[2]}"] .acts button[data-f=""]').click(); page.wait_for_timeout(1000)
+        browser.close()
