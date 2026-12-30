@@ -102,6 +102,8 @@ press **?** for keyboard shortcuts.
 - **This photo** or **Ticked (n)** exports full-resolution JPGs to `graded/` next to the DNGs,
   keeping camera, lens and date metadata. A `.recipe.json` next to each JPG records the
   exact settings.
+- **Open recipe** (off until you tick it in Settings, under Pyro Proof): sets a look, sliders, crop and masks from a
+  `.recipe.json` file on the open photo. The RAW isn't changed.
 - **Match a reference photo**: upload any image whose colour or tone you love.
 - **Download LUT**: a `.cube` file for ON1 Photo RAW (grain and vignette aren't part of a LUT).
 Adjust has Highlights, Shadows, Whites and Blacks sliders (double-click one to reset it), undo/redo (⌘Z),

@@ -461,6 +461,23 @@ def export_grade(name: str):
     return {**g, "geometry": geometry.normalise(side.get("geometry")), "file": jpg.name}
 
 
+class OpenRecipeIn(BaseModel):
+    name: str
+    file: str
+    recipe: dict
+
+
+@app.post("/api/open_recipe")
+def open_recipe(body: OpenRecipeIn):
+    """What a .recipe.json chosen in Grade → Open recipe would set on this photo. Saves nothing: the page asks, then
+    saves the crop and grade the usual way."""
+    from . import exported
+    try:
+        return exported.open_recipe(body.recipe, body.file, _photo(body.name).name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
 class GradeCopyIn(BaseModel):
     names: list[str]
     look: str = "neutral"

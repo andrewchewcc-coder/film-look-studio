@@ -83,3 +83,44 @@ def test_a_jpg_from_another_program_is_current_again_after_a_full_reset(tmp_path
     exported_side = _side("leica-m9", {})                 # the same reset with a Pyro Lab export: the JPG still differs
     jpg.with_suffix(".recipe.json").write_text(json.dumps(exported_side))
     assert grade("neutral") is True
+
+
+# --- Grade → Open recipe -----------------------------------------------------------------------------------------
+PROOF = {**ADJ, "masks": [{"kind": "radial", "invert": False, "exposure": 0.3, "cx": 0.4, "cy": 0.5, "rx": 0.2, "ry": 0.2, "feather": 0.5},
+                          {"kind": "brush", "id": "0123456789abcdef", "exposure": 0.2}]}
+
+
+def _recipe_file(photo=None):
+    side = _side("tri-x-gold", PROOF, {"crop": [0.1, 0.1, 0.8, 0.8]}, with_grade=True)
+    if photo:
+        side["grade"]["photo"] = photo
+    return side
+
+
+def test_open_recipe_gives_look_sliders_masks_and_crop():
+    r = exported.open_recipe(_recipe_file("L1000123.DNG"), "anything.recipe.json", "L1000123.DNG")
+    assert r["look"] == "tri-x-gold" and r["adjust"] == PROOF and r["geometry"]["crop"] == [0.1, 0.1, 0.8, 0.8]
+    assert r["other"] is None and r["look_changed"] is False
+    assert exported.open_recipe(_recipe_file(), "L1000123-quiet.recipe.json", "L1000123.DNG")["other"] is None      # one saved beside an export
+
+
+def test_open_recipe_says_when_it_is_for_another_photo():
+    r = exported.open_recipe(_recipe_file("L1000123.DNG"), "L1000123-quiet.recipe.json", "L1000999.DNG")
+    assert r["other"] == "L1000123.DNG" and [m["kind"] for m in r["adjust"]["masks"]] == ["radial"]      # paintings stay with their photo
+
+
+def test_open_recipe_says_when_the_look_changed():
+    side = _recipe_file("A.DNG")
+    side["tone"]["pivot"] = 0.31
+    assert exported.open_recipe(side, "a.recipe.json", "A.DNG")["look_changed"] is True
+
+
+def test_open_recipe_refuses_other_files_in_plain_words():
+    import pytest
+    missing = _recipe_file("A.DNG")
+    missing["grade"]["look"] = "not-here"
+    for bad, words in [({"hello": 1}, "isn't a"), (missing, "isn't in this Pyro Lab"),
+                       ({"grade": {"look": "tri-x-gold", "adjust": [1]}}, "damaged"),
+                       ({"grade": {"look": "tri-x-gold", "adjust": {}}, "geometry": {"crop": ["x", 0, 1, 1]}}, "damaged")]:
+        with pytest.raises(ValueError, match=words):
+            exported.open_recipe(bad, "x.json", "A.DNG")

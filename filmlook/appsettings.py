@@ -16,6 +16,7 @@ from .library import LIBRARY_DIR
 SETTINGS = LIBRARY_DIR / "settings.json"
 DEFAULTS = {"default_look": "leica-m9", "export_size": "web", "export_quality": 95, "cache_limit_gb": 4,
             "last_backup": None, "last_backup_path": None,
+            "show_recipe": False,   # Grade's Open recipe button (settings brought over from Pyro Proof)
             "show_publish": None}   # None: on only where a website was connected before (friends don't see Publish)
 BACKUP_FOLDER = "Pyro Lab Backups"
 KEEP_BACKUPS = 10
@@ -39,7 +40,7 @@ def save(changes):
             s[k] = str(v)
         elif k == "export_quality":
             s[k] = max(60, min(100, int(v)))
-        elif k == "show_publish":
+        elif k in ("show_publish", "show_recipe"):
             s[k] = bool(v)
         elif k == "cache_limit_gb":
             s[k] = max(1, min(200, float(v)))

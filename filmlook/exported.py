@@ -4,6 +4,7 @@ Every export writes `<jpg>.recipe.json` beside the JPG: the full recipe, the cro
 the Grade settings themselves (`grade`: look + sliders). From that:
   * `matches(...)`  — your current grade and crop make exactly that JPG again (then it isn't "out of date",
                       however often you changed things in between);
+  * `open_recipe(...)` — any such file opened by hand (Grade → Open recipe; Pyro Proof makes them too), for one photo;
   * `grade_of(...)` — the look + sliders to go back to; for exports made before `grade` was saved, worked
                       out backwards from the recipe and used only if it rebuilds that recipe exactly.
 Only reads the sidecar; never writes next to photos.
@@ -132,3 +133,35 @@ def grade_of(side):
     if not same_recipe(recipes.apply_adjust(look, adj), side):
         return None
     return {"look": look_id, "adjust": adj}
+
+
+def open_recipe(side, file_name, photo_name):
+    """A .recipe.json chosen by hand for this photo: {"look", "adjust", "geometry", "other", "look_changed"}.
+
+    other: the photo it was made for, if that seems to be a different one (an import may also have renamed it, so
+    the page asks rather than refuses). Paintings fit only their own photo, so they are left out then.
+    look_changed: the look isn't quite the one the recipe was made with. Raises ValueError with a reason to show."""
+    if not isinstance(side, dict) or not (isinstance(side.get("grade"), dict) or isinstance(side.get("tone"), dict)):
+        raise ValueError(f"{file_name} isn't a Pyro Lab or Pyro Proof recipe.")
+    try:
+        g = grade_of(side)
+        if g is None:
+            raise ValueError("This recipe was made with a look that has changed or isn't in this Pyro Lab.")
+        try:
+            look = recipes.load_look(g["look"])
+        except KeyError:
+            raise ValueError(f"This recipe uses the look “{side.get('name') or g['look']}”, which isn't in this Pyro Lab.") from None
+        made_for = (side.get("grade") or {}).get("photo")
+        stem = Path(photo_name).stem.lower()
+        same = Path(str(made_for)).stem.lower() == stem if made_for else file_name.lower().startswith(stem)
+        adjust = dict(g["adjust"])
+        if not same:
+            adjust["masks"] = [m for m in adjust.get("masks") or [] if m.get("kind") != "brush"]
+        try:
+            changed, geom = not same_recipe(recipes.apply_adjust(look, g["adjust"]), side), geometry.normalise(side.get("geometry"))
+        except ValueError:                             # words where numbers belong
+            raise TypeError from None
+        return {"look": g["look"], "adjust": adjust, "geometry": geom,
+                "other": None if same else str(made_for or file_name), "look_changed": changed}
+    except (TypeError, AttributeError, KeyError, IndexError):
+        raise ValueError(f"{file_name} is damaged, so it can't be used.") from None

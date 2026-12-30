@@ -506,3 +506,64 @@ def test_library_buttons_mark_the_whole_selection(app):
         assert page.evaluate(f"{idx}.map(i => L.photos[i].mark)") == [None, None, "reject"]
         page.locator(f'#grid .cell[data-i="{idx[2]}"] .acts button[data-f=""]').click(); page.wait_for_timeout(1000)
         browser.close()
+
+
+def test_open_recipe_from_pyro_proof(app, tmp_path):
+    """Hidden until switched on in Settings; then a recipe sets look, sliders, crop and masks, with the masks exactly where
+    the recipe has them, whatever crop the photo had before."""
+    from playwright.sync_api import sync_playwright
+    from filmlook import geometry, recipes
+    os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(BROWSERS)
+    mask = {"kind": "radial", "invert": False, "exposure": 0.4, "contrast": 0, "warmth": 0, "saturation": 0,
+            "cx": 0.3, "cy": 0.6, "rx": 0.2, "ry": 0.25, "feather": 0.5}
+    adjust = {"strength": 0.9, "exposure": 0.25, "masks": [mask]}
+    geom = geometry.normalise({"crop": [0.1, 0.2, 0.6, 0.6], "aspect": "free"})
+    errors, asked = [], []
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1400, "height": 900})
+        page.add_init_script("localStorage.setItem('fls.guideSeen', '1')")
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("response", lambda r: errors.append(f"{r.status} {r.url}") if "/api/" in r.url and r.status >= 500 else None)
+        page.on("dialog", lambda d: (asked.append(d.message), d.accept()))
+        page.goto(app["url"])
+        page.wait_for_function("S.photos && S.photos.length > 4")
+        page.evaluate("async () => { setTab('grade'); await select(S.photos[4]); }")
+        assert not page.is_visible("#grOpen")
+        page.click("#setBtn")
+        page.check("#setShowRecipe")
+        page.click("#setClose")
+        assert page.is_visible("#grOpen")
+        name = page.evaluate("S.current")
+        side = {**recipes.apply_adjust(recipes.load_look("tri-x-gold"), adjust), "geometry": geom,
+                "grade": {"look": "tri-x-gold", "adjust": adjust, "photo": name}}
+        f = tmp_path / "quiet.recipe.json"
+        f.write_text(json.dumps(side))
+        # The photo already has another crop and a mask of its own
+        page.evaluate("""async () => { S.adjust.masks = [{ kind: "radial", cx: .5, cy: .5, rx: .3, ry: .3, feather: .5, exposure: -.5, contrast: 0, warmth: 0, saturation: 0 }];
+            saveGradeSoon(); saveGradeNow(); await saveEdit({ ...S.edit.geometry, crop: [0.3, 0.3, 0.5, 0.5] }); saveGradeNow(); await new Promise(r => setTimeout(r, 500)); }""")
+        before = page.evaluate("JSON.stringify(S.adjust.masks)")
+        page.set_input_files("#grOpenFile", str(f))
+        page.wait_for_function("S.look === 'tri-x-gold'")
+        page.wait_for_timeout(1500)                                            # any late save would land by now
+        got = page.evaluate("async () => ({ look: S.look, exposure: S.adjust.exposure, m: S.adjust.masks, file: await (await api('/api/edit?' + q({ name: S.current }))).json() })")
+        assert len(asked) == 1 and "not the crop" in asked[0] and "made for" not in asked[0]
+        assert got["exposure"] == 0.25 and got["file"]["geometry"]["crop"] == geom["crop"]
+        for m in (got["m"][0], got["file"]["grade"]["adjust"]["masks"][0]):     # on screen, and as saved
+            assert {k: m[k] for k in ("cx", "cy", "rx", "ry", "exposure")} == {k: mask[k] for k in ("cx", "cy", "rx", "ry", "exposure")}
+        page.evaluate("grUndo()")
+        assert page.evaluate("S.look") == "neutral" and page.evaluate("JSON.stringify(S.adjust.masks)") != before   # its own mask, moved to the new crop
+        assert page.evaluate("S.adjust.masks[0].exposure") == -0.5
+        # Another photo asks first; a file that isn't a recipe only says so
+        page.evaluate("async () => { await select(S.photos[5]); }")
+        page.set_input_files("#grOpenFile", str(f))
+        page.wait_for_function("S.look === 'tri-x-gold'")
+        assert name in asked[1] and "may not fit" in asked[1]
+        bad = tmp_path / "notes.json"
+        bad.write_text("hello")
+        page.set_input_files("#grOpenFile", str(bad))
+        page.wait_for_function("document.querySelector('#notice').textContent.includes(\"isn't a recipe\")")
+        assert len(asked) == 2 and page.evaluate("S.look") == "tri-x-gold"
+        page.screenshot(path=str(tmp_path / "grade.png"))
+        browser.close()
+    assert not errors, errors

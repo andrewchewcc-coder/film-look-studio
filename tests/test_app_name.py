@@ -50,3 +50,12 @@ def test_publish_hidden_unless_a_website_was_connected(tmp_path, monkeypatch):
     assert appsettings.load()["show_publish"] is True             # yours
     appsettings.save({"show_publish": False})
     assert appsettings.load()["show_publish"] is False            # your choice wins
+
+
+def test_open_recipe_is_off_until_you_turn_it_on(tmp_path, monkeypatch):
+    from filmlook import appsettings
+    monkeypatch.setattr(appsettings, "LIBRARY_DIR", tmp_path)
+    monkeypatch.setattr(appsettings, "SETTINGS", tmp_path / "settings.json")
+    assert appsettings.load()["show_recipe"] is False
+    appsettings.save({"show_recipe": True})
+    assert appsettings.load()["show_recipe"] is True

@@ -18,6 +18,12 @@ WKWebView prefs and macOS permissions). Keychain service names are still "Film L
 - Publish is hidden unless ⚙ Settings › Website › "Show Publish" is on (`show_publish`; default on only where a
   website was connected before). `body.nopub` hides #lbPublish, the Essays "Website draft" tab and `.pubOnly`.
 
+- Open recipe (Grade, `#grOpen` / `grOpen`, `.recipeOnly`) is hidden unless ⚙ Settings › Pyro Proof is ticked (`show_recipe`, default off so
+  friends don't see it; `body.recipes` shows it). It sets a `.recipe.json` chosen by hand (from Pyro Proof, or one beside an export) on the
+  current photo: `POST /api/open_recipe` → `exported.open_recipe` only checks and answers (look, adjust, geometry, `other` photo, `look_changed`);
+  the page asks, then saves. Crop first, grade second: `saveEdit` moves the masks present at that moment (`refitMasks`), and a recipe's masks
+  are already right for its own crop. Pyro Proof writes the photo's name in `grade.photo`.
+
 Local app that applies film looks to RAW (DNG) photos, previews them, and exports
 full-resolution JPGs. Owner: Andrew (street photographer, Leica Q3 43, macOS).
 
