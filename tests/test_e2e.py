@@ -567,3 +567,38 @@ def test_open_recipe_from_pyro_proof(app, tmp_path):
         page.screenshot(path=str(tmp_path / "grade.png"))
         browser.close()
     assert not errors, errors
+
+
+def test_back_to_exported_keeps_masks_in_place_after_a_crop_change(app):
+    """The JPG's masks belong to the JPG's crop: going back must not move them along with the crop."""
+    from playwright.sync_api import sync_playwright
+    os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(BROWSERS)
+    errors = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1400, "height": 900})
+        page.add_init_script("localStorage.setItem('fls.guideSeen', '1')")
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(app["url"])
+        page.wait_for_function("S.photos && S.photos.length > 3")
+        r = page.evaluate("""async () => {
+            const w = ms => new Promise(r => setTimeout(r, ms)), pts = () => { const m = S.adjust.masks; return [m[0].cx, m[0].cy, m[0].rx, m[0].ry, m[1].x0, m[1].y0, m[1].x1, m[1].y1]; };
+            const base = { contrast: 0, warmth: 0, saturation: 0 }, out = {};
+            setTab("grade"); await select(S.photos[3]);
+            await saveEdit({ ...S.edit.geometry, crop: [0.1, 0.2, 0.6, 0.6], aspect: "free" });
+            S.adjust.masks = [{ kind: "radial", cx: .3, cy: .6, rx: .2, ry: .25, feather: .5, exposure: .4, ...base }, { kind: "linear", x0: .5, y0: .1, x1: .5, y1: .4, exposure: -.3, ...base }];
+            saveGradeSoon(); saveGradeNow(); await w(800);
+            await exportNames([S.current]);
+            for (let k = 0; k < 60 && !S.exported.has(S.current); k++) await w(500);
+            await exportsSeen(); out.exported = pts();
+            await saveEdit({ ...S.edit.geometry, crop: [0.3, 0, 0.7, 0.7] }); saveGradeNow(); await w(800); out.moved = pts();
+            out.offered = !$("grBack").hidden;
+            $("grBack").click(); await w(2000); out.back = pts(); out.crop = S.edit.geometry.crop; out.stale = S.stale.has(S.current);
+            out.saved = (await (await api("/api/edit?" + q({ name: S.current }))).json()).grade.adjust.masks[0].cx;
+            grUndo(); await w(500); out.undone = pts();
+            return out; }""")
+        browser.close()
+    assert not errors, errors
+    assert r["offered"] and r["moved"] != r["exported"]
+    assert r["back"] == r["exported"] and r["saved"] == 0.3 and r["crop"] == [0.1, 0.2, 0.6, 0.6] and not r["stale"]
+    assert r["undone"] != r["exported"]

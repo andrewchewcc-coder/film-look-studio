@@ -21,7 +21,7 @@ WKWebView prefs and macOS permissions). Keychain service names are still "Film L
 - Open recipe (Grade, `#grOpen` / `grOpen`, `.recipeOnly`) is hidden unless ⚙ Settings › Pyro Proof is ticked (`show_recipe`, default off so
   friends don't see it; `body.recipes` shows it). It sets a `.recipe.json` chosen by hand (from Pyro Proof, or one beside an export) on the
   current photo: `POST /api/open_recipe` → `exported.open_recipe` only checks and answers (look, adjust, geometry, `other` photo, `look_changed`);
-  the page asks, then saves. Crop first, grade second: `saveEdit` moves the masks present at that moment (`refitMasks`), and a recipe's masks
+  the page asks, then saves (`grSetWithCrop`, shared with ↩ Back to exported version). Crop first, grade second: `saveEdit` moves the masks present at that moment (`refitMasks`), and a recipe's masks
   are already right for its own crop. Pyro Proof writes the photo's name in `grade.photo`.
 
 Local app that applies film looks to RAW (DNG) photos, previews them, and exports

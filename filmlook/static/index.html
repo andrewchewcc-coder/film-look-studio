@@ -2108,6 +2108,19 @@ function grBackShow() {
   const b = $("grBack"); if (!b) return;
   b.hidden = !(S.current && S.exported && S.exported.has(S.current) && S.stale && S.stale.has(S.current));
 }
+// Set a saved look, sliders, masks and crop together (one undo step for all but the crop). The crop first: saving it moves the
+// masks that are here now, and the saved ones already sit right in their own crop. False: not shown (failed, or another photo is open).
+async function grSetWithCrop(name, look, adjust, geometry) {
+  if (JSON.stringify(geometry) !== JSON.stringify(S.edit && S.edit.geometry) && !(await saveEdit(geometry, name))) return false;
+  if (S.current !== name) {
+    await api("/api/grade", esJSON({ name, look, adjust })).then(x => x.json()).then(x => markEdited(name, !!x.grade, x.stale)).catch(e => status(e.message, true));
+    return false;
+  }
+  clearTimeout(gradeTimer); gradePending = null;
+  const h = grHist(); h.undo.push({ look: S.look, adjust: JSON.parse(JSON.stringify(S.adjust)) }); h.redo = [];
+  await grSet({ look, adjust });
+  return true;
+}
 async function grBack() {
   if (!S.current) return;
   const name = S.current;
@@ -2116,9 +2129,7 @@ async function grBack() {
   try { r = await (await api("/api/export_grade?" + q({ name }))).json(); } catch (e) { return status(e.message, true); }
   if (S.current !== name) return;
   if (r.outside && !confirm(`${r.file} wasn't made in Pyro Lab, so its settings aren't known here.\n\nClear this photo's look, sliders and crop in Pyro Lab, so that JPG counts as your version again? The JPG and the original aren't changed. ⌘Z brings back the look and sliders, but not the crop.`)) return;
-  const h = grHist(); h.undo.push(S.lastSaved); h.redo = [];
-  await grSet({ look: S.looks.some(l => l.id === r.look) || r.look === "neutral" ? r.look : "neutral", adjust: r.adjust });
-  if (JSON.stringify(r.geometry) !== JSON.stringify(S.edit && S.edit.geometry)) await saveEdit(r.geometry, name);
+  if (!(await grSetWithCrop(name, S.looks.some(l => l.id === r.look) || r.look === "neutral" ? r.look : "neutral", r.adjust, r.geometry))) return;
   status(r.outside ? `Look, sliders and crop cleared. ${r.file} is your version again.` : `Back to the settings of ${r.file}. ⌘Z undoes it.`);
 }
 // Open recipe: a .recipe.json from Pyro Proof (or one saved beside an export) set on this photo.
@@ -2137,12 +2148,7 @@ async function grOpen(file) {
   const ask = [r.other && `This recipe was made for ${r.other}, not ${name}. Its crop and masks may not fit.`,
     edited && `It replaces this photo's look, sliders, masks and crop. ⌘Z brings back the look, sliders and masks, but not the crop.`].filter(Boolean);
   if (ask.length && !confirm(ask.join("\n\n") + "\n\nOpen the recipe?")) return;
-  // The crop first: saving it moves the masks that are here now, and the recipe's own already sit right in its crop.
-  if (JSON.stringify(r.geometry) !== JSON.stringify(S.edit && S.edit.geometry) && !(await saveEdit(r.geometry, name))) return;
-  if (S.current !== name) return api("/api/grade", esJSON({ name, look: r.look, adjust: r.adjust })).then(x => x.json()).then(x => markEdited(name, !!x.grade, x.stale)).catch(e => status(e.message, true));
-  clearTimeout(gradeTimer); gradePending = null;
-  const h = grHist(); h.undo.push({ look: S.look, adjust: JSON.parse(JSON.stringify(S.adjust)) }); h.redo = [];
-  await grSet({ look: r.look, adjust: r.adjust });
+  if (!(await grSetWithCrop(name, r.look, r.adjust, r.geometry))) return;
   status(`Opened ${file.name}.${r.look_changed ? " Its look has changed since, so the colours may differ a little." : ""} ⌘Z undoes the look, sliders and masks.`);
 }
 function grButtons() {
