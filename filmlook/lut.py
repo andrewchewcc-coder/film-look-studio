@@ -43,6 +43,8 @@ def apply(img, table):
 
 
 def write_cube(recipe, path, size=33, match_src=None):
+    from . import trial
+    trial.guard()
     table = bake(recipe, size, match_src)
     lines = [f'TITLE "{recipe.get("name", "Film Look")}"',
              "# Made with Pyro Lab. Grain and vignette are not part of a LUT.",

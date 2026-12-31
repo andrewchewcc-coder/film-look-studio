@@ -17,19 +17,22 @@ FILTERS = {"all": {}, "pick": {"flag": "pick"}, "reject": {"flag": "reject"}, "u
 
 
 def shoots(con):
-    """Every shoot folder with photo, pick, reject and graded counts, newest first."""
+    """Every shoot folder with photo, pick, reject and graded counts and how far its cull is, newest first."""
+    from . import cull
     mounts = drives.online_mounts(con)
+    status = cull.shoot_status(con)
     rows = con.execute("""
         SELECT fo.id, fo.rel_path, fo.drive_id, d.name AS drive, COUNT(p.id) AS n,
                SUM(m.flag = 'pick') AS picks, SUM(m.flag = 'reject') AS rejects, SUM(p.graded) AS graded,
-               SUM(f.missing) AS gone, MIN(p.capture_time) AS first
+               SUM(f.missing) AS gone, MIN(p.capture_time) AS first, MIN(p.id) AS cover
         FROM photos p JOIN folders fo ON fo.id = p.folder_id JOIN drives d ON d.id = fo.drive_id
         JOIN files f ON f.id = p.primary_file_id LEFT JOIN marks m ON m.photo_id = p.id
         GROUP BY fo.id ORDER BY fo.rel_path DESC""").fetchall()
     return [{"id": r["id"], "name": PurePath(r["rel_path"]).name, "path": r["rel_path"], "drive": r["drive"],
              "online": r["drive_id"] in mounts, "photos": r["n"], "picks": r["picks"] or 0,
              "rejects": r["rejects"] or 0, "graded": r["graded"] or 0, "gone": r["gone"] or 0,
-             "year": (r["first"] or "")[:4]} for r in rows]
+             "year": (r["first"] or "")[:4], "first": r["first"], "cover": r["cover"],
+             "cull": status.get(r["id"])} for r in rows]
 
 
 def recheck(con, photo_ids):
@@ -131,6 +134,18 @@ def _deleted(con, folder_id=None):
 
 def deleted_count(con, folder_id=None):
     return len(_deleted(con, folder_id))
+
+
+def deleted_info(con, folder_id=None):
+    """What removing them would take along: {"count", "essays": [{"name", "count"}]}."""
+    ids = _deleted(con, folder_id)
+    names = {}
+    for k in range(0, len(ids), 900):
+        chunk = ids[k:k + 900]
+        for name, n in con.execute(f"""SELECT e.name, COUNT(*) FROM essay_items i JOIN essays e ON e.id = i.essay_id
+                                       WHERE i.photo_id IN ({','.join('?' * len(chunk))}) GROUP BY e.id""", chunk):
+            names[name] = names.get(name, 0) + n
+    return {"count": len(ids), "essays": [{"name": k, "count": v} for k, v in names.items()]}
 
 
 def forget_deleted(con, folder_id=None):

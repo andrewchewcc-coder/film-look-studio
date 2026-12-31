@@ -47,6 +47,9 @@ def _run(root_ids):
             job.update(done=0, todo=0)
             stats.update(index.build(c, progress=_progress, should_stop=_stop.is_set))
         stopped = stats["stopped"] or _stop.is_set()
+        if not stopped and root_ids is None:
+            c.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('last_scan', ?)", (scan.now(),))
+            c.commit()
         job.update(stats=stats, stopped=stopped, phase="paused" if stopped else "done",
                    error=stats.get("error"))
     except Exception as e:

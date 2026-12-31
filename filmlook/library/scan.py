@@ -40,6 +40,7 @@ def forget_photo(con, pid, keep_decision=False):
         con.execute(f"DELETE FROM {table} WHERE photo_id=?", (pid,))
     con.execute("UPDATE files SET photo_id=NULL WHERE photo_id=?", (pid,))
     con.execute("DELETE FROM essay_items WHERE photo_id=?", (pid,))
+    con.execute("DELETE FROM publish_frames WHERE photo_id=?", (pid,))
     con.execute("DELETE FROM photos WHERE id=?", (pid,))
 
 
@@ -364,7 +365,7 @@ def repair_shoot(con, drive_id, shoot_rel):
 def merge_into_owner(con, pid):
     """A photo record is about to go because its file now belongs to another photo (e.g. an
     export that is now linked to its RAW): carry your decisions over — marks and stars (unless
-    the other photo has its own), Second look keep/dismiss, tags, and places in essays."""
+    the other photo has its own), Second look keep/dismiss, tags, places in essays and in Publish."""
     row = con.execute("""SELECT f.photo_id FROM photos p JOIN files f ON f.id = p.primary_file_id
                          WHERE p.id=?""", (pid,)).fetchone()
     new = row[0] if row else None
@@ -377,6 +378,7 @@ def merge_into_owner(con, pid):
                        updated_at=datetime('now') WHERE photo_id=?""", (m["flag"], m["rating"], new))
     con.execute("UPDATE OR IGNORE picks SET photo_id=? WHERE photo_id=?", (new, pid))
     carry_tags(con, pid, new)
+    con.execute("UPDATE OR IGNORE publish_frames SET photo_id=? WHERE photo_id=?", (new, pid))
     for it in con.execute("SELECT essay_id, pos, locked, title FROM essay_items WHERE photo_id=?", (pid,)).fetchall():
         con.execute("""INSERT OR IGNORE INTO essay_items (essay_id, photo_id, pos, locked, title)
                        VALUES (?,?,?,?,?)""", (it["essay_id"], new, it["pos"], it["locked"], it["title"]))
@@ -564,11 +566,19 @@ def scan(con, root_ids=None, progress=None, should_stop=lambda: False, batch=40)
     return stats
 
 
+def last_scan(con):
+    """When the last scan finished (local time), or None."""
+    r = con.execute("SELECT value FROM meta WHERE key='last_scan'").fetchone()
+    return r[0] if r else con.execute("SELECT MAX(scanned_at) FROM files").fetchone()[0]
+
+
 def summary(con):
     q = lambda sql, *a: con.execute(sql, a).fetchone()[0]
     return {
         "photos": q("SELECT COUNT(*) FROM photos"),
         "graded": q("SELECT COUNT(*) FROM photos WHERE graded=1"),
+        "picks": q("SELECT COUNT(*) FROM marks m JOIN photos p ON p.id = m.photo_id WHERE m.flag='pick'"),
+        "rejects": q("SELECT COUNT(*) FROM marks m JOIN photos p ON p.id = m.photo_id WHERE m.flag='reject'"),
         "files": q("SELECT COUNT(*) FROM files WHERE missing=0"),
         "by_role": dict(con.execute("SELECT COALESCE(role,'?'), COUNT(*) FROM files WHERE missing=0 GROUP BY role")),
         "by_kind": dict(con.execute("SELECT kind, COUNT(*) FROM files WHERE missing=0 GROUP BY kind")),

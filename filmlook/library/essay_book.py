@@ -378,6 +378,8 @@ def make_book(con, essay_id, size="a4-portrait", layout="border", cover=True, ca
         return [{"kind": p["kind"], "page": p["page"], "jpeg": data(p)} for p in seq]
 
     try:
+        from .. import trial
+        trial.guard()
         essay_out.OUT_DIR.mkdir(parents=True, exist_ok=True)
         if printing.startswith("zine"):
             stem = f"{essay_out.safe_name(e['name'])} – {PRINTING_NAMES[printing]}"

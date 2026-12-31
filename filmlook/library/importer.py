@@ -277,6 +277,8 @@ def _library_matches(con, items):
 def _copy_checked(src, dst):
     """Copy to a temporary name, compare the copy with the card byte for byte (by hash), then name it.
     Never overwrites: raises FileExistsError if `dst` appeared meanwhile."""
+    from .. import trial
+    trial.guard()
     dst = Path(dst)
     tmp = dst.with_name("." + dst.name + TMP_SUFFIX)
     h_src = hashlib.blake2b(digest_size=20)
@@ -322,6 +324,8 @@ def _name_it(tmp, dst):
 
 def start(con, keys, after=None, **settings):
     """Copy the chosen shots (keys from plan) in the background."""
+    from .. import trial
+    trial.guard()
     p = plan(con, **settings)
     chosen = [s for s in p["shots"] if s["key"] in set(keys) and s["status"] == "new"]
     if not chosen:
@@ -351,6 +355,8 @@ def stop():
 
 
 def _run(source, chosen, after=None):
+    from .. import trial
+    trial.guard()
     folders = set()
     try:
         for s in chosen:
@@ -407,6 +413,8 @@ def add_to_library(con, folders):
 
 def eject(path):
     """Eject the card (after an import), like dragging it to the Bin."""
+    from .. import trial
+    trial.guard()
     import subprocess
     if not (Path(path) / "DCIM").is_dir():
         raise ValueError("That isn't a memory card.")

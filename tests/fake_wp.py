@@ -23,7 +23,7 @@ PAGE = ('<!-- wp:paragraph -->\n<p>Pictures that stand on their own, each stampe
 
 class FakeWP:
     def __init__(self, page=PAGE):
-        self.raw, self.media, self.calls, self.cached, self.reject = page, {}, [], None, False
+        self.raw, self.media, self.calls, self.cached, self.reject, self.posts = page, {}, [], None, False, {}
         wp = self
 
         class H(BaseHTTPRequestHandler):
@@ -53,6 +53,12 @@ class FakeWP:
                     return self.out(200, {"name": "Andrew", "capabilities": {"upload_files": True, "edit_posts": True}})
                 if path == "/wp-json/wp/v2/categories":
                     return self.out(200, [{"id": 14, "name": "Stories", "count": 3}])
+                if path == "/wp-json/wp/v2/posts" and method == "POST":
+                    pid = 900 + len(wp.posts)
+                    wp.posts[pid] = {**json.loads(body), "id": pid, "link": f"{wp.url}/?p={pid}", "date": "2026-12-12T10:00:00"}
+                    return self.out(201, wp.posts[pid])
+                if path == "/wp-json/wp/v2/posts":
+                    return self.out(200, [{k: p[k] for k in ("id", "status", "link", "date")} for p in wp.posts.values()])
                 if path == "/wp-json/wp/v2/pages" and method == "GET":
                     return self.out(200, [page])
                 if path == "/wp-json/wp/v2/pages/1652" and method == "POST":

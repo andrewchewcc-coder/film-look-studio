@@ -153,3 +153,31 @@ def test_second_look_rules(tmp_path, monkeypatch):
     assert [x["id"] for x in out["rejects"]] == [7]   # 6 is just the twin of pick 1
     con.execute("INSERT INTO picks (photo_id, decision) VALUES (3, 'dismiss')")
     assert 3 not in [x["id"] for x in cull.second_look(con, sid)["unmarked"]]   # "Not now" sticks
+
+
+def test_shoot_status_and_joint_culls(tmp_path):
+    """How far each shoot's cull is, for the Library's list: its own cull, one shared by two shoots, or photos gone
+    through in a cull of a date range."""
+    from filmlook.library import db
+    con = db.connect(tmp_path / "lib.db")
+    con.execute("INSERT INTO drives (id, uuid, name) VALUES (1, 'u', 'D')")
+    for f in (1, 2, 3, 4):
+        con.execute("INSERT INTO folders (id, drive_id, rel_path) VALUES (?, 1, ?)", (f, f"s{f}"))
+        for k in range(2):
+            con.execute("INSERT INTO photos (id, primary_file_id, folder_id) VALUES (?, ?, ?)", (f * 10 + k, f * 10 + k, f))
+
+    def session(scope, groups, finished=None):
+        sid = con.execute("INSERT INTO cull_sessions (label, scope, weights, finished_at) VALUES ('x', ?, '{}', ?)",
+                          (json.dumps(scope), finished)).lastrowid
+        for i, (ids, done) in enumerate(groups):
+            con.execute("INSERT INTO cull_groups (session_id, idx, photo_ids, done) VALUES (?, ?, ?, ?)", (sid, i, json.dumps(ids), done))
+        return sid
+    a = session({"folder_id": 1}, [([10], 1), ([11], 0)])
+    session({"folder_id": 1}, [([10, 11], 1)], "2025")                 # newer and finished: the unfinished one still comes first
+    b = session({"folder_ids": [2, 3]}, [([20, 21], 1), ([30, 31], 1)], "2025")
+    session({"date_from": "2025-01-01"}, [([40, 41], 1), ([10, 11], 0)])
+    s = cull.shoot_status(con)
+    assert s[1] == {"session": a, "groups": 2, "done": 1, "finished": False}
+    assert s[2]["session"] == s[3]["session"] == b and s[2]["finished"]
+    assert s[4] == {"session": None, "groups": 0, "done": 0, "finished": True}
+    assert cull.shoot_session(con, 3) == b

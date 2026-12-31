@@ -113,6 +113,8 @@ def export_one(item, recipe, edge, dst, quality=92):
 def run_export(con, essay_id, size="web", job=None, cancelled=lambda: False, poll=3.0):
     """Export every photo in order into a new folder. Waits (polling) while a drive is offline.
     `job` is a dict updated for the page: total, done, current, waiting, folder, outputs."""
+    from .. import trial
+    trial.guard()
     from .. import recipes
     job = job if job is not None else {}
     e = con.execute("SELECT name, look FROM essays WHERE id=?", (essay_id,)).fetchone()
@@ -196,6 +198,8 @@ def contact_sheet(con, essay_id, dst=None, cols=4, rows=3, dpi=150):
                    fill="#a07a1e", font=f_small)
         pages.append(page)
     if dst is None:
+        from .. import trial
+        trial.guard()
         OUT_DIR.mkdir(parents=True, exist_ok=True)
         dst = OUT_DIR / f"{safe_name(e['name'])} – contact sheet.pdf"
     pages[0].save(dst, "PDF", resolution=dpi, save_all=True, append_images=pages[1:])

@@ -34,7 +34,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 import numpy as np
 from PIL import Image
-from filmlook.library import db, essay, index, marks, scan
+from filmlook.library import db, essay, index, marks, scan, vision
 shoot = Path(sys.argv[1])
 shoot.mkdir(parents=True)
 rng = np.random.default_rng(1)
@@ -58,6 +58,11 @@ scan.scan(con)
 index.build_thumbnails(con)
 index.build_quality(con)
 ids = [r[0] for r in con.execute("SELECT id FROM photos ORDER BY capture_time")]
+v = rng.normal(size=(3, 768)); v /= np.linalg.norm(v, axis=1, keepdims=True)
+for k, i in enumerate(ids):                          # three alike, two alike, one alone: what Cull groups by
+    con.execute("INSERT INTO embeddings (photo_id, model, thumb, vector) SELECT id, ?, thumb, ? FROM photos WHERE id=?",
+                (vision.MODEL_ID, np.tile(v[[0, 0, 0, 1, 1, 2][k]], (vision.VIEWS, 1)).astype(np.float16).tobytes(), i))
+con.commit()
 marks.set_mark(con, ids[0], flag="pick", rating=3)
 eid = essay.create(con, "E2E test essay", {"type": "photos", "ids": ids}, target=6)
 essay.set_order(con, eid, ids)
@@ -66,10 +71,11 @@ print(len(ids), eid, folder)
 """
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture                                          # a fresh library per test: one test's import or edits never reach the next
 def app(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("e2e")
-    env = {**os.environ, "FILMLOOK_LIBRARY": str(tmp / "library"), "PLAYWRIGHT_BROWSERS_PATH": str(BROWSERS)}
+    env = {**os.environ, "FILMLOOK_LIBRARY": str(tmp / "library"), "PLAYWRIGHT_BROWSERS_PATH": str(BROWSERS),
+           "FILMLOOK_USER_LOOKS": str(tmp / "looks")}         # a look saved by a test never joins your own
     fake = tmp / "bin" / "security"                       # a pretend Keychain: the real one is never read or changed
     fake.parent.mkdir()
     fake.write_text("#!/bin/sh\necho abcdefghijklmnopqrstuvwx\n")
@@ -131,8 +137,13 @@ def test_click_through_every_tab(app):
             $("imGo").click();
             for (let k = 0; k < 120 && $("imDone").hidden; k++) await new Promise(r => setTimeout(r, 500));
             if (!$("imDone").innerText.includes("3 files copied")) throw new Error("import: " + $("imDone").innerText);
-            $("imLib").click(); await new Promise(r => setTimeout(r, 3000));
-            if (L.total !== 3) throw new Error("imported shoot shows " + L.total); }}""")
+            $("imDone").querySelector("[data-lib]").click(); await new Promise(r => setTimeout(r, 3000));
+            if (L.total !== 3 || !$("impView").hidden) throw new Error("imported shoot shows " + L.total);
+            setTab("imp"); await new Promise(r => setTimeout(r, 2500));                  // the same card again: folded, nothing new
+            const old = document.querySelector("#imDays .imDay.old");
+            if (!old || old.querySelector(".imCell") || !$("imGo").hidden) throw new Error("already imported day isn't folded");
+            old.querySelector("[data-show]").click(); if (document.querySelectorAll("#imDays .imCell.done").length !== 3) throw new Error("Show");
+            imClose(); await new Promise(r => setTimeout(r, 800)); if (!$("impView").hidden) throw new Error("Import didn't close"); }}""")
 
         # Library: the shoot, a search, Worth a second look / On this day
         tab("Library")
@@ -158,21 +169,20 @@ def test_click_through_every_tab(app):
             await tagsLoad(); if (TG.all.length) throw new Error("tags left over"); }""")
 
         # Cull: start a cull of the test shoot, compare two frames, zoom
-        tab("Cull")
-        page.wait_for_timeout(1500)
         page.evaluate(f"""async () => {{ const r = await (await api("/api/cull/start", esJSON({{ scope: {{ folder_id: {app['folder']},
             categories: [] }}, label: "E2E" }}))).json();
             await cuLoad(r.session); await new Promise(r => setTimeout(r, 2000));
             cuTag(true); await new Promise(r => setTimeout(r, 800)); tagClose();
             await cuZoom(cuGroup().ids[0], 0.5, 0.5); cuZoomClose();
-            cuCompare(); await new Promise(r => setTimeout(r, 2500)); cuCompareClose(); }}""")
+            cuCompare(); await new Promise(r => setTimeout(r, 2500));
+            if (!CMP.on || ![...document.querySelectorAll("#cuCmp img")].every(i => i.naturalWidth)) throw new Error("compare"); cuCompareClose(); }}""")
 
         # Grade: open a photo, click every tool tab, crop screen + auto-straighten, camera-JPG check, masks list
         tab("Grade")
         page.wait_for_timeout(2500)
         page.evaluate("""async () => { if (!S.photos.length) return;
             await select(S.photos[0]); await new Promise(r => setTimeout(r, 2500));
-            for (const k of ["adjust", "tone", "masks", "out", "crop", "look"]) { gradeTab(k); await new Promise(r => setTimeout(r, 400)); }
+            for (const k of ["adjust", "mixer", "masks", "crop", "look"]) { gradeTab(k); await new Promise(r => setTimeout(r, 400)); }
             await cropEnter(); await new Promise(r => setTimeout(r, 1500));
             $("crAuto").click(); await new Promise(r => setTimeout(r, 2500));
             $("crAutoV").click(); await new Promise(r => setTimeout(r, 3000));
@@ -190,12 +200,12 @@ def test_click_through_every_tab(app):
             await api("/api/masks/refit", esJSON({ name: S.photos[0], old: { crop: [0.1, 0.1, 0.8, 0.8] },
               masks: [{ kind: "radial", cx: 0.5, cy: 0.5, rx: 0.2, ry: 0.2 }, { kind: "linear" }, { kind: "brush", id }] }));
             await api("/api/mark_file", esJSON({ name: S.photos[0], flag: "pick", rating: 3 }));   // marking from Grade
-            await gradeTag(); await new Promise(r => setTimeout(r, 800));                 // tagging from Grade (K)
+            await gradeTag(); await new Promise(r => setTimeout(r, 800));                 // tagging from Grade (T)
             $("tgIn").value = "Grade tag"; $("tgDone").click(); await new Promise(r => setTimeout(r, 1500));
-            if (!$("gTag").textContent.includes("Grade tag")) throw new Error("Grade tag label: " + $("gTag").textContent);
+            if (!/tag/.test($("gTag").textContent) || !$("gTag").title.includes("Grade tag")) throw new Error("Grade tag label: " + $("gTag").textContent);
             gradeStep(1); gradeBW(); gradeBW();
             tickThumb(S.photos[0], true); tickThumb(S.photos[Math.min(1, S.photos.length - 1)], true, true);   // Shift-click range
-            window.confirm = () => true; $("copyExport").click();                       // copy grade + export ticked
+            copyExport(); $("grAskYes").click();                                       // give this grade to the ticked + export
             for (let i = 0; i < 60 && !S.photos.filter(n => S.ticked.has(n)).every(n => S.exported.has(n)); i++)
               await new Promise(r => setTimeout(r, 500));
             if (!S.photos.filter(n => S.ticked.has(n)).every(n => S.exported.has(n))) throw new Error("copy + export ticked didn't export");
@@ -221,15 +231,16 @@ def test_click_through_every_tab(app):
             for (let k = 0; k < 120 && S.stale.has(S.current); k++) await new Promise(r => setTimeout(r, 500));
             await exportsSeen();
             S.adjust.contrast = 0; S.adjust.whites = 0; saveGradeSoon(); saveGradeNow(); await new Promise(r => setTimeout(r, 1500));
-            if (!S.stale.has(S.current) || $("grBack").hidden) throw new Error("changed grade not shown as out of date / no Back button");
+            if (!S.stale.has(S.current) || !grCanBack()) throw new Error("changed grade not shown as out of date / no Back button");
             await grBack(); await new Promise(r => setTimeout(r, 1500));
             if (S.adjust.contrast !== 0.2 || S.adjust.whites !== 0.1) throw new Error("Back to exported version: " + JSON.stringify(S.adjust));
-            if (S.stale.has(S.current) || !$("grBack").hidden) throw new Error("still out of date after Back to exported version");
+            if (S.stale.has(S.current) || grCanBack()) throw new Error("still out of date after Back to exported version");
             const back = (await (await api("/api/library/search?" + q({ q: "", cats: "", limit: 200, graded: "stale" }))).json()).results;
             if (back.some(r => r.id === pid)) throw new Error("Library still says edited since export");
-            const rec = await (await api("/api/library/recent?days=7")).json();         // Recent work shelf + view
+            const rec = await (await api("/api/library/recent?days=7")).json();         // Recently graded
             if (!rec.total) throw new Error("recent work is empty after an export");
-            await lbShelfLoad(); await lbRecentOpen(rec.results[0].id); lbCloseViewer();
+            setTab("lib"); lbView("recent"); await new Promise(r => setTimeout(r, 1500));
+            if (!L.photos.length) throw new Error("Recently graded is empty after an export");
             $("lbMode").value = ""; lbFilterUI();
             await api("/api/dragfile?" + q({ name: S.photos[0] }));                   // the JPG copy used to drag a photo out
             await api("/api/library/dragfile/" + (await (await api("/api/library/search?cats=&limit=1")).json()).results[0].id);
@@ -240,22 +251,23 @@ def test_click_through_every_tab(app):
         tab("Essays")
         page.wait_for_timeout(1500)
         page.evaluate(f"""async () => {{ await esLoad({app['essay']}); await new Promise(r => setTimeout(r, 2500));
-            for (const p of ["check", "ai", "pairs", "bench", "fill", "export", "book", "contact", "publish", "brief"]) {{
+            for (const p of ["check", "ai", "pairs", "fill", "export", "book", "contact", "publish", "brief"]) {{
                 await esPanel(p); await new Promise(r => setTimeout(r, 1500)); }} }}""")
-        # Finish: the sheet with the ready-check and one card per output; a card shows its settings; Esc closes it.
-        # ⋯ opens the essay's settings (look, versions, arrange style, brief).
+        # Send to Publish: the essay is on the list with its warnings, and its files' settings open on the right.
         page.click("#esExport")
-        page.wait_for_selector("#fnReady >> text=frames in order")
-        assert page.locator("#fnCards .fnCard").count() == 5
-        page.click('#fnCards [data-k="book"]')
-        page.wait_for_selector("#fnBody >> text=Make book PDF")
-        page.keyboard.press("Escape")
-        assert page.is_hidden("#fnSheet")
-        page.click("#esMoreBtn"); page.click('#esMoreMenu [data-set="look"]')
+        page.wait_for_selector("#pubView .pvEssay.sel .pvReady span")
+        page.click('.pvEssay.sel [data-a="book"]')
+        page.wait_for_selector("#pvSide >> text=Make book PDF")
+        page.click('.pvEssay.sel [data-a="back"]')
+        page.wait_for_selector("#essayView:not([hidden])")
+        assert page.is_hidden("#pubView")
+        page.wait_for_timeout(1500)
+        # ⋯ opens the essay's settings (look, versions, arrange style, brief).
+        page.click("#esMoreBtn"); page.get_by_role("menuitem", name="Look and versions").click()
         assert page.is_visible("#esInLook")
         page.keyboard.press("Escape")
         assert page.is_hidden("#esSet")
-        # The light table: prints in the strip, the guide, drag a print down to the table and back up, a title on
+        # The table: prints in the row, the guide, drag a print up to the table and back down, a title on
         # the print's border (Tab goes to the next), Wall view, Undo / Redo; then the order is put back as it was.
         page.wait_for_function("LT.data && LT.data.essay === ES.id", timeout=120000)
         page.evaluate("esPanelShut(true)")
@@ -271,7 +283,7 @@ def test_click_through_every_tab(app):
         page.mouse.up()
         assert page.evaluate("ES.photos.map(p => p.id)") == start[:1] + start[2:]
         assert page.evaluate(f"ltTableIds().includes({start[1]})") and page.locator(".ltGhost").count() == 0
-        page.wait_for_timeout(500)                                        # the print glides down to the table
+        page.wait_for_timeout(500)                                        # the print glides up to the table
         moved = page.locator(f'#ltTable .ltPrint[data-id="{start[1]}"]').bounding_box()
         first = page.locator("#esBoard .ltPrint").nth(0).bounding_box()
         page.mouse.move(moved["x"] + moved["width"] / 2, moved["y"] + moved["height"] / 2)
@@ -293,10 +305,10 @@ def test_click_through_every_tab(app):
         assert page.evaluate("$('esBoard').className") == "ltWall"
         page.evaluate("""async () => { while (ES.undo.length) esUndo(); esRedo(); esUndo(); await esSaveNow(); }""")
         assert page.evaluate("ES.photos.map(p => p.id)") == start
-        page.click('#esTop [data-view="strip"]')
+        page.click('#esTop [data-view="table"]')
         # Pairs: drop print 3 on the right edge of print 1 → clipped together (saved); the book puts them on facing
         # pages (a blank page 1 first), the slideshow gets one side-by-side slide; the right-click menu; Undo unclips.
-        page.wait_for_timeout(500)                                        # prints glide into the strip first
+        page.wait_for_timeout(500)                                        # prints glide into the row first
         third = page.locator("#esBoard .ltPrint").nth(2).bounding_box()
         one = page.locator("#esBoard .ltPrint").nth(0).bounding_box()
         page.mouse.move(third["x"] + third["width"] / 2, third["y"] + third["height"] / 2)
@@ -337,12 +349,9 @@ def test_click_through_every_tab(app):
             await new Promise(r => setTimeout(r, 300));
             const pa = ES.photos.findIndex(p => p.id === a) + 1, pb = ES.photos.findIndex(p => p.id === b) + 1;
             const facing = Math.abs(pa - pb) === 1 && Math.min(pa, pb) % 2 === 0;
-            return [ES.view, document.querySelectorAll("#esBoard .esPage.flash").length, facing].join(" "); }""")
+            return [ES.view, document.querySelectorAll("#esBoard .ltPrint.flash").length, facing].join(" "); }""")
         assert sbs == "spreads 2 true", sbs
-        # Essays from a tag: the tag list, its actions, add all to the open essay, then remove the tag
-        page.evaluate("""async () => { await esTagsDraw(); $("esTags").querySelector('[data-t="Grade tag"]').click();
-            await new Promise(r => setTimeout(r, 800)); $("esTagAdd").click(); await new Promise(r => setTimeout(r, 2500));
-            await api("/api/tags/delete", esJSON({ old: "Grade tag" })); await esTagsDraw(); }""")
+        page.evaluate("""async () => { await api("/api/tags/delete", esJSON({ old: "Grade tag" })); }""")      # tagged from Grade above
         # Slideshow: title card, then the photos (rendered from the RAW at full-screen size), end card, Esc
         page.click("#esShow")
         page.wait_for_function("SS.on && SS.i === -1 && $('ssStart').classList.contains('on')")
@@ -365,77 +374,166 @@ def test_click_through_every_tab(app):
     assert not errors, "The page hit a script error: " + "; ".join(errors[:5])
 
 
-def test_single_frame_from_library_grade_and_essays(app):
-    """Add a photo to the Single frames page of a pretend website (tests/fake_wp.py), by clicking."""
-    from playwright.sync_api import sync_playwright
+def _site(app, **kw):
+    """The pretend website, connected."""
     sys.path.insert(0, str(Path(__file__).parent))
     from fake_wp import FakeWP
-    from filmlook.publish import page_images
     os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(BROWSERS)
-    wp = FakeWP()
+    wp = FakeWP(**kw)
     (app["library"] / "publish.json").write_text(json.dumps({"site": wp.url, "user": "andrew"}))
-    errors, asked = [], []
+    return wp
+
+
+def test_single_frame_from_library_grade_and_essays(app):
+    """Put photos in Publish from everywhere, then one by one on the Single frames page of a pretend website
+    (tests/fake_wp.py), by clicking. Nothing is sent before the question is answered."""
+    from playwright.sync_api import sync_playwright
+    wp = _site(app)
+    from filmlook.publish import page_images
+    errors = []
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch()
             page = browser.new_page(viewport={"width": 1400, "height": 900})
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.on("dialog", lambda d: (asked.append(d.message), d.accept()))
+            page.on("dialog", lambda d: (errors.append("browser box: " + d.message), d.dismiss()))
             page.add_init_script("localStorage.setItem('fls.guideSeen', '1')")
             page.goto(app["url"])
             page.wait_for_timeout(2000)
             page.get_by_role("button", name="Library", exact=True).first.click()
             page.evaluate("""async () => { $("lbMode").value = ""; $("libq").value = ""; await runSearch(); lbClearSel(); }""")
-            assert not page.is_visible("#lbSingle")                       # only with exactly one photo selected
+            assert not page.is_visible("#lbSingle")                       # only with a photo selected
             page.evaluate("""async () => { $("libq").value = "25-05-04-18-15-02"; await runSearch(); }""")     # a photo's number
             assert page.evaluate("L.photos.map(p => p.name).join()") == "25-05-04-18-15-02.jpg"
             assert "1 photo with" in page.inner_text("#lbSub")
             page.evaluate("""async () => { $("libq").value = ""; await runSearch(); }""")
             page.evaluate("lbSelect(0, {})")
             page.click("#lbSingle")
-            page.wait_for_selector("#sfCap")
+            page.wait_for_selector("#pubView .pvFrame.sel")
             page.fill("#sfCap", "run rain run")
-            page.wait_for_function("document.querySelector('#sfBody .pic').naturalWidth > 0", timeout=60000)
-            assert "1200 × 800" in page.inner_text("#sfFrom") and "On your website: 25-05-04-18-15-" in page.inner_text("#sfFrom")
-            assert "This picture is small" in page.inner_text("#sfBody")
-            if os.environ.get("FLS_SHOT"):
-                page.wait_for_timeout(500)
-                page.screenshot(path=os.environ["FLS_SHOT"])
+            page.wait_for_selector("#sfFrom >> text=On your website: 25-05-04-18-15-", timeout=60000)
+            assert "1200 × 800" in page.inner_text("#sfFrom") and "This picture is small" in page.inner_text("#sfWarn")
+            pid = page.evaluate("PV.sel.id")
+            page.wait_for_function("PV.q.frames[0].caption === 'run rain run'")
+            # not graded: grading comes first, but it can be sent as it is
+            assert page.is_visible('.pvFrame.sel [data-a="grade"]') and not page.query_selector('.pvFrame.sel [data-a="live"]')
+            page.click("#sfAsIs")
+            page.wait_for_selector("#grAsk >> text=Put this photo live?")
+            said = page.inner_text("#grAsk")
+            assert "run rain run" in said and "Last on your Single frames page" in said and "straight away" in said and "GPS location removed" in said
+            page.keyboard.press("Enter")                                  # Return alone never says yes
+            page.wait_for_selector("#grAsk", state="hidden")
+            page.wait_for_timeout(500)
             assert not wp.media                                           # nothing sent before confirming
-            page.click("#sfGo")
-            page.wait_for_selector("#sfBody >> text=Added. Single frames now has 4 photos", timeout=60000)
-            assert "live Single frames page" in asked[0] and "run rain run" in asked[0]
+            page.click("#sfAsIs")
+            page.click("#grAskYes")
+            page.wait_for_selector("#pvSide >> text=Added. Single frames now has 4 photos", timeout=60000)
             assert wp.media[2000]["caption"] == "run rain run" and page_images(wp.raw) == [42, 50, 43, 2000]
             assert wp.media[2000]["bytes"][:2] == b"\xff\xd8"
-            page.click("#sfClose")
-            page.click("#lbSingle")                                       # the same photo again: warned
-            page.wait_for_selector("#sfBody >> text=already on the page")
-            page.keyboard.press("Escape")
-            assert page.is_hidden("#sfBox")
-            # Essays → Output → Single frame, placed first
-            page.evaluate(f"async () => {{ setTab('essay'); await esLoad({app['essay']}); await esPanel('single'); }}")
-            page.click(".sfPick button:nth-child(3)")
-            page.wait_for_selector("#sfCap")
+            page.wait_for_selector("#pvMain .doneRow >> text=run rain run")
+            assert page.locator(".pvFrame").count() == 0
+            # Add a single frame…: choose several in the Library
+            page.click("#pvAdd")
+            page.wait_for_selector("#lbAddBar >> text=single frames")
+            page.evaluate("async () => { await runSearch(); }")
+            page.evaluate("lbSelect(1, {}); lbSelect(2, { metaKey: true })")
+            page.click("#lbAddGo")
+            page.wait_for_selector("#pubView .pvFrame >> nth=1")
+            assert "2 single frames waiting" in page.inner_text("#pvSub")
             page.select_option("#sfPos", "start")
-            page.click("#sfGo")
-            page.wait_for_selector("#sfBody >> text=now has 5 photos", timeout=60000)
+            page.click("#sfAsIs")
+            page.wait_for_selector("#grAsk >> text=First on your Single frames page")
+            page.click("#grAskYes")
+            page.wait_for_selector("#pvSide >> text=now has 5 photos", timeout=60000)
             assert page_images(wp.raw) == [2001, 42, 50, 43, 2000]
-            page.click("#sfClose")
-            page.keyboard.press("Escape")                                 # and the Finish sheet it opened from
-            assert page.is_hidden("#fnSheet")
-            # Grade: the button opens the same box
+            # taken off the page in WordPress: no longer listed as live
+            wp.raw = wp.raw.replace("wp-image-2000", "wp-image-7").replace('"id":2000', '"id":7')
+            page.evaluate("pvLive()")
+            page.wait_for_selector("#pvMain .doneRow >> text=run rain run", state="detached")
+            # the same photo again (it is still on the page): warned
+            page.evaluate("pvShowFrames([PV.q.frames.find(f => f.live && f.id !== %d).id])" % pid)
+            page.wait_for_selector("#sfWarn >> text=already on the page", timeout=60000)
+            # off the list
+            n = page.locator(".pvFrame").count()
+            page.click('.pvFrame.sel [data-a="more"]'); page.get_by_role("menuitem", name="Take off this list").click()
+            page.wait_for_function(f"document.querySelectorAll('.pvFrame').length === {n - 1}")
+            # Grade: ⋯ → Single frame…
             page.get_by_role("button", name="Grade", exact=True).first.click()
             page.wait_for_timeout(2500)
-            page.click("#gSingle")
-            page.wait_for_selector("#sfCap")
+            page.click("#grMore"); page.get_by_role("menuitem", name="Single frame").click()
+            page.wait_for_selector("#pubView .pvFrame.sel")
             # WordPress refuses the login: said plainly, and nothing changes
-            page.click("#sfClose")
             wp.reject = True
-            page.click("#gSingle")
-            page.wait_for_selector("#sfBody >> text=didn't accept")
+            page.evaluate("PV.info = {}; pvSide()")
+            page.wait_for_selector("#sfFrom >> text=didn't accept")
             page.click("#sfSet")
+            page.wait_for_selector("#setBox:not([hidden])")
+            assert len(wp.media) == 2
+            browser.close()
+    finally:
+        wp.close()
+        (app["library"] / "publish.json").unlink()
+    assert not errors, errors[:5]
+
+
+def test_publish_screen(app):
+    """An essay through Publish: sent from Essays, details saved, files made, uploaded as a draft, then live."""
+    from playwright.sync_api import sync_playwright
+    wp = _site(app)
+    errors = []
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1400, "height": 900})
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.on("dialog", lambda d: (errors.append("browser box: " + d.message), d.dismiss()))
+            page.add_init_script("localStorage.setItem('fls.guideSeen', '1')")
+            page.goto(app["url"])
             page.wait_for_timeout(1500)
-            assert page.is_hidden("#sfBox") and len(wp.media) == 2
+            page.click("#tabPub")
+            page.wait_for_selector("#pvMain >> text=No essay is waiting")
+            page.evaluate(f"async () => {{ setTab('essay'); await esLoad({app['essay']}); }}")
+            page.evaluate("ES.photos[0].title = 'Very first'; esSave()")     # a title just typed goes along
+            page.click("#esExport")
+            page.wait_for_selector("#pbTitle")
+            n = page.evaluate("PV.photos.length")
+            assert page.evaluate("PV.photos[0].title") == "Very first"
+            assert f"{n - 1} without a title" in page.inner_text(".pvEssay.sel") and "Not on your website yet" in page.inner_text(".pvEssay.sel")
+            page.wait_for_selector(".pvEssay.sel .pvReady >> text=title")
+            page.fill("#pbTitle", "Night & rain")
+            page.fill("#pbIntro", "A few words.")
+            page.click('.pvEssay.sel [data-a="export"]')                   # at once: what was typed is still saved
+            page.wait_for_selector("#esExGo")
+            page.click("#pvSide .back")
+            page.wait_for_selector("#pbTitle")
+            assert page.input_value("#pbTitle") == "Night & rain" and page.input_value("#pbIntro") == "A few words."
+            # upload: asked first; Cancel sends nothing
+            page.click('.pvEssay.sel [data-a="upload"]')
+            page.wait_for_selector("#grAsk >> text=Upload “Night & rain” as a draft?")
+            page.click("#grAskNo")
+            page.wait_for_timeout(400)
+            assert not wp.media and not wp.posts
+            page.click('.pvEssay.sel [data-a="upload"]')
+            page.click("#grAskYes")
+            page.wait_for_selector(".pvEssay .pvJob >> text=Draft created", timeout=90000)
+            assert len(wp.media) == n and wp.posts[900]["status"] == "draft" and wp.posts[900]["title"] == "Night & rain"
+            page.wait_for_selector(".pvEssay .st >> text=Only you can see it")
+            page.click('.pvEssay.sel [data-a="upload"]')                   # again: says there is a draft already
+            page.wait_for_selector("#grAsk >> text=There is already a draft")
+            page.keyboard.press("Escape")
+            page.wait_for_selector("#grAsk", state="hidden")
+            wp.posts[900]["status"] = "publish"                            # you publish it in WordPress
+            page.evaluate("pvLive()")
+            page.wait_for_selector("#pvMain .doneRow >> text=Night & rain")
+            assert page.locator(".pvEssay").count() == 0 and len(wp.posts) == 1
+            page.click('#pvNav [data-k="live"]')
+            page.click("#pvMain .doneRow button")                          # Publish again…
+            page.wait_for_selector(".pvEssay.sel")
+            # website switched off in Settings: files stay, everything about the website goes
+            page.evaluate("pubShow(false); PV.sel = null; pvOpen()")
+            page.wait_for_selector("#esExGo")
+            assert page.is_hidden("#pvAdd") and page.is_hidden('.pvEssay.sel [data-a="upload"]') and page.is_visible('.pvEssay.sel [data-a="book"]')
+            assert page.locator("#pvNav button").count() == 2
             browser.close()
     finally:
         wp.close()
@@ -467,10 +565,12 @@ def test_single_back_to_a_jpg_from_another_program(app):
         r = page.evaluate("""async () => {
             S.look = "leica-m9"; S.adjust.contrast = 0.2; saveGradeSoon(); saveGradeNow();
             await saveEdit({ ...S.edit.geometry, angle: 1.5, crop: [0.1, 0.1, 0.7, 0.7] }); await new Promise(r => setTimeout(r, 1000));
-            const before = S.stale.has(S.current) && !$("grBack").hidden;
-            $("grBack").click(); await new Promise(r => setTimeout(r, 2000));
-            const st = (await (await api("/api/state")).json()).stale;
-            return { before, stale: S.stale.has(S.current), hidden: $("grBack").hidden, look: S.look, crop: S.edit.geometry.crop, server: st.includes(S.current) }; }""")
+            const before = S.stale.has(S.current) && grCanBack();
+            $("grMore").click(); $("popMenu").querySelector("button").click();
+            let st; for (let k = 0; k < 40; k++) {              // a busy Mac can need more than a moment
+                await new Promise(r => setTimeout(r, 500)); st = (await (await api("/api/state")).json()).stale;
+                if (!S.stale.has(S.current) && !st.includes(S.current) && S.look === "neutral") break; }
+            return { before, stale: S.stale.has(S.current), hidden: !grCanBack(), look: S.look, crop: S.edit.geometry.crop, server: st.includes(S.current) }; }""")
         browser.close()
     assert r["before"] and not r["stale"] and r["hidden"] and not r["server"], r
     assert r["look"] == "neutral" and not r["crop"], r
@@ -592,8 +692,8 @@ def test_back_to_exported_keeps_masks_in_place_after_a_crop_change(app):
             for (let k = 0; k < 60 && !S.exported.has(S.current); k++) await w(500);
             await exportsSeen(); out.exported = pts();
             await saveEdit({ ...S.edit.geometry, crop: [0.3, 0, 0.7, 0.7] }); saveGradeNow(); await w(800); out.moved = pts();
-            out.offered = !$("grBack").hidden;
-            $("grBack").click(); await w(2000); out.back = pts(); out.crop = S.edit.geometry.crop; out.stale = S.stale.has(S.current);
+            out.offered = grCanBack();
+            grBack(); await w(2000); out.back = pts(); out.crop = S.edit.geometry.crop; out.stale = S.stale.has(S.current);
             out.saved = (await (await api("/api/edit?" + q({ name: S.current }))).json()).grade.adjust.masks[0].cx;
             grUndo(); await w(500); out.undone = pts();
             return out; }""")
@@ -602,3 +702,479 @@ def test_back_to_exported_keeps_masks_in_place_after_a_crop_change(app):
     assert r["offered"] and r["moved"] != r["exported"]
     assert r["back"] == r["exported"] and r["saved"] == 0.3 and r["crop"] == [0.1, 0.2, 0.6, 0.6] and not r["stale"]
     assert r["undone"] != r["exported"]
+
+
+def test_top_bar(app):
+    """The shared top bar: every tab shows which one is open, Go to…, help and settings open, Quit sits in Settings,
+    and a folder outside the Library can still be opened (⌘K and Import)."""
+    from playwright.sync_api import sync_playwright
+    os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(BROWSERS)
+    errors = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1180, "height": 720})
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(app["url"]); page.wait_for_timeout(1500)
+        page.evaluate("guideClose()")
+        for tab in ("tabImp", "tabLib", "tabGrade", "tabEssay"):
+            page.click("#" + tab); page.wait_for_timeout(300)
+            assert page.evaluate("[...document.querySelectorAll('header [aria-current=page]')].map(b => b.id)") == [tab]
+            assert page.evaluate("document.querySelector('header').scrollWidth <= innerWidth && document.querySelector('header').offsetHeight < 50")
+        page.click("#goBtn"); assert page.is_visible("#goBox")
+        page.keyboard.type("open a folder"); page.keyboard.press("Enter"); page.wait_for_timeout(600)
+        assert page.is_visible("#picker") and "Grade" in page.inner_text("#picker h3")
+        page.reload(); page.wait_for_timeout(1500)
+        page.click("#tabImp"); page.wait_for_timeout(500); page.click("#imOpen"); page.wait_for_timeout(600)
+        assert page.is_visible("#picker")
+        page.reload(); page.wait_for_timeout(1500)
+        page.click("#setBtn"); page.wait_for_timeout(500)
+        assert page.is_visible("#quitBtn") and page.query_selector("header #quitBtn") is None
+        browser.close()
+    assert not errors, errors
+
+
+def _settle(page, ms):
+    """Wait a moment, then until the page has had no request running for a while (a busy computer takes longer)."""
+    page.wait_for_timeout(ms)
+    quiet = 0
+    for _ in range(300):
+        quiet = quiet + 1 if page.evaluate("window._busy") == 0 else 0
+        if quiet >= 3:
+            return
+        page.wait_for_timeout(80)
+
+
+def _page(p, app, w=1400, h=900, errors=None):
+    page = p.chromium.launch().new_page(viewport={"width": w, "height": h})
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("dialog", lambda d: d.accept())
+    page.add_init_script("localStorage.setItem('fls.guideSeen', '1')")
+    page.add_init_script("""window._busy = 0; const f = window.fetch;
+        window.fetch = (...a) => { _busy++; return f(...a).finally(() => { _busy--; }); };""")
+    page.goto(app["url"]); _settle(page, 1500)
+    page.evaluate(f"setTab('lib'); lbGo('f:{app['folder']}')"); _settle(page, 900)
+    return page
+
+
+def test_cull_inside_the_library(app):
+    """Cull a shoot from its own page in the Library: decide with keys, also while zoomed in; undo; move on by itself;
+    leave and come back; the finished window; remove the cull by right-click, keeping the picks."""
+    from playwright.sync_api import sync_playwright
+    os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(BROWSERS)
+    errors = []
+    with sync_playwright() as p:
+        page = _page(p, app, errors=errors)
+        flag = "CU.frames[cuGroup().ids[CU.fi]].flag || ''"
+        page.evaluate("async () => { for (const s of (await (await api('/api/cull/state')).json()).sessions) await api('/api/cull/session/' + s.id, { method: 'DELETE' }); await libMark(L.photos, { flag: null, rating: 0 }); await loadLib(); }")
+        assert page.inner_text("#lbCull") == "Cull this shoot"
+        page.click("#lbCull"); page.wait_for_selector("#cuPanel .seg3", timeout=120000)      # the first time, the app loads its model
+        assert page.is_visible("#cullView") and page.evaluate("document.querySelector('header [aria-current=page]').id") == "tabLib"
+        assert page.evaluate("CU.groups.map(g => g.ids.length)") == [3, 2, 1]
+        assert page.locator("#cuThumbs .cuTh").count() == 3 and page.locator("#cuStrip .cuTile").count() == 3
+        page.evaluate("CU.fi = 0; cuShow()")
+        page.keyboard.press("p"); _settle(page, 300)                         # pick: on to the next frame, same group
+        assert page.evaluate("[CU.gi, CU.fi]") == [0, 1] and page.evaluate("CU.frames[cuGroup().ids[0]].flag") == "pick"
+        page.keyboard.press("Meta+z"); _settle(page, 600)                    # undo: back on that frame, unmarked
+        assert page.evaluate("[CU.gi, CU.fi]") == [0, 0] and page.evaluate(flag) == ""
+        page.keyboard.press("z"); page.wait_for_function("ZM.id && ZM.w > 0")        # zoomed in, the marks still work
+        page.keyboard.press("4"); page.keyboard.press("p"); _settle(page, 900)
+        assert page.evaluate("[!!ZM.id, CU.fi, ZM.id === cuGroup().ids[1]]") == [True, 1, True]
+        assert page.evaluate("[CU.frames[cuGroup().ids[0]].flag, CU.frames[cuGroup().ids[0]].rating]") == ["pick", 4]
+        page.keyboard.press("Escape"); assert page.is_hidden("#cuZoom") and page.is_visible("#cullView")
+        page.locator("#cuThumbs .cuTh").nth(0).click(modifiers=["Meta"]); page.locator("#cuThumbs .cuTh").nth(2).click(modifiers=["Meta"])
+        assert "these two" in page.inner_text("#cuCmpBtn")
+        page.keyboard.press("c"); assert page.evaluate("CMP.ids") == page.evaluate("[cuGroup().ids[0], cuGroup().ids[2]]")
+        page.click("#cuCmpClose"); assert page.is_hidden("#cuCmp")
+        page.keyboard.press("Enter"); _settle(page, 300)
+        assert page.evaluate("[CU.gi, CU.groups[0].done]") == [1, True] and "done" in page.locator("#cuStrip .cuTile").nth(0).inner_text()
+        page.evaluate("CU.fi = 0; cuShow()"); page.click("#cuAuto"); page.keyboard.press("x"); _settle(page, 600)  # several frames: a reject stays in the group
+        assert page.evaluate("CU.gi") == 1
+        page.keyboard.press("p"); _settle(page, 700)                         # a pick moves on
+        assert page.evaluate("[CU.gi, CU.groups[1].done]") == [2, True]
+        # leave halfway: the Library offers to resume; other tabs come back to the cull
+        page.click("#tabGrade"); _settle(page, 300); page.click("#tabLib"); _settle(page, 500)
+        assert page.is_visible("#cullView")
+        page.click("#cuBack"); _settle(page, 1500)
+        assert page.is_visible("#libView") and page.inner_text("#lbCull") == "Resume cull (2/3)" and "Cull 67% done" in page.inner_text("#lbTree")
+        page.locator("#lbTree [data-resume]").first.click(); page.wait_for_selector("#cuPanel .seg3")
+        assert page.evaluate("CU.gi") == 2
+        page.keyboard.press("x"); page.wait_for_selector("#cuDone .nums"); _settle(page, 800)   # the last one: finished
+        nums = page.evaluate("[...document.querySelectorAll('#cuSummary .nums b')].map(b => +b.textContent)")
+        assert nums == [2, 2, 2], nums
+        page.locator('#cuSummary [data-see="pick"]').click(); _settle(page, 1200)
+        assert page.is_hidden("#cuDone") and page.evaluate("L.photos.map(r => r.mark)") == ["pick", "pick"]
+        page.click("#fClear", force=True) if page.is_visible("#fClear") else page.evaluate("$('fClear').click()")
+        _settle(page, 900); assert page.inner_text("#lbCull") == "Cull again"
+        page.locator("#lbTree .row.rs", has_text="Test shoot").click(button="right"); page.locator("#popMenu button", has_text="Remove its cull").click()
+        _settle(page, 1500)
+        assert page.inner_text("#lbCull") == "Cull this shoot" and page.evaluate("L.photos.filter(r => r.mark === 'pick').length") == 2
+        page.evaluate("$('fFrom').value = '2025-05-04'; $('fFrom').dispatchEvent(new Event('change'))"); _settle(page, 900)
+        assert page.inner_text("#lbCull") == "Cull these photos"                    # a range of dates
+        page.context.browser.close()
+    assert not errors, errors
+
+
+def test_library_panel_large_photo_and_rejects(app):
+    """The right-hand panel marks a selection and Undo takes it back; the large photo zooms with the slider and shows
+    both versions; rejected files deleted from the drive are announced, and can be removed from the Library."""
+    from playwright.sync_api import sync_playwright
+    os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(BROWSERS)
+    errors = []
+    with sync_playwright() as p:
+        page = _page(p, app, errors=errors)
+        page.evaluate("libMark(L.photos, { flag: null, rating: 0 })"); _settle(page, 900)
+        page.evaluate("lbSelect(0, {}); lbSelect(2, { shiftKey: true })")
+        assert "3 photos selected" in page.inner_text("#lrTop") and page.inner_text("#lbGrade") == "Grade these 3"
+        page.click('#lrTop [data-m="pick"]'); _settle(page, 900)
+        assert page.evaluate("L.photos.map(r => r.mark || '-').join('')") == "pickpickpick---" and "All picks\n3" in page.inner_text("#lbViews")
+        page.keyboard.press("Meta+z"); _settle(page, 900)
+        assert page.evaluate("L.photos.every(r => !r.mark)")
+        page.fill("#lrTagIn", "Panel tag"); page.press("#lrTagIn", "Enter"); _settle(page, 900)
+        assert page.evaluate("L.photos.filter(r => (r.tags || []).includes('Panel tag')).length") == 3
+        page.locator('#lrTop [data-tx="Panel tag"]').click(); _settle(page, 700)
+        # large: the slider goes from the whole photo to 100%; a click zooms where you click; Esc goes back one step at a time
+        page.locator("#grid .cell").nth(1).dblclick(); page.wait_for_function("$('brVImgs').querySelector('img').naturalWidth > 0")
+        assert page.evaluate("[L.zoomed, L.sel.size]") == [False, 3]
+        page.set_viewport_size({"width": 1000, "height": 600}); _settle(page, 300)
+        page.evaluate("$('brVZoom').value = 600; $('brVZoom').oninput()"); _settle(page, 900)
+        z = page.evaluate("[L.zoomed, VZ.z]"); assert z[0] and 0.5 < z[1] < 1, z
+        page.keyboard.press("Escape"); assert page.is_visible("#brViewer") and not page.evaluate("L.zoomed")
+        page.locator("#brVImgs .vPane").click(); _settle(page, 500); assert page.inner_text("#brVPct") == "100%"
+        page.keyboard.press("ArrowRight"); _settle(page, 300); assert "Photo 3 of 6" in page.inner_text("#brVName")
+        page.keyboard.press("x"); _settle(page, 600); page.keyboard.press("Escape")
+        assert page.is_hidden("#brViewer") and page.evaluate("L.photos[2].mark") == "reject"
+        page.set_viewport_size({"width": 1400, "height": 900})
+        page.evaluate("async () => { await api('/api/library/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); }"); _settle(page, 2500)
+        # Rejected: select this shoot's, Show in Finder; the file goes (as if deleted there); the Library says so
+        page.locator('#lbViews [data-m="rejects"]').click(); _settle(page, 1000)
+        assert page.evaluate("L.photos.length") == 1 and page.is_hidden("#lbGrade")
+        page.locator("#grid .dayHead button").click(); assert page.inner_text("#lbFinder2") == "Show 1 in Finder"
+        path = page.evaluate("L.photos[0].path"); assert "e2e" in path
+        moved = Path(path).with_name("moved.away"); Path(path).rename(moved)
+        page.evaluate("lbRecheck()"); page.wait_for_selector("#lbGone >> text=gone from the drive")
+        assert "E2E test essay" in page.inner_text("#lbGone")
+        page.click("#lbKeep"); assert page.is_hidden("#lbGone")
+        page.evaluate("L.goneKeep = null; lbNoteDeleted()"); page.click("#lbForget"); _settle(page, 2000)
+        assert page.is_hidden("#lbGone") and page.evaluate("L.photos.length") == 0
+        # Not culled yet: a card per shoot
+        page.locator('#lbViews [data-m="notculled"]').click(); _settle(page, 700)
+        assert page.locator("#grid .shCard").count() >= 1
+        page.context.browser.close()
+    assert not errors, errors
+
+
+def test_grade_screen(app):
+    """The Grade screen: Reset all, tone curve buttons, marks, tags with T, zoom, split, strip filter, export menu, saving a look."""
+    from playwright.sync_api import sync_playwright
+    os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(BROWSERS)
+    errors = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        page.add_init_script("localStorage.setItem('fls.guideSeen', '1')")
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("response", lambda r: errors.append(f"{r.status} {r.url}") if "/api/" in r.url and r.status >= 500 else None)
+        page.on("dialog", lambda d: d.accept())
+        page.goto(app["url"])
+        page.wait_for_function("S.photos && S.photos.length > 5")
+        ev = page.evaluate
+        ev("async () => { setTab('grade'); await select(S.photos[2]); }")
+        page.wait_for_function("S.afterSrc")
+        name = ev("S.current")
+        server = lambda: ev("async () => (await (await api('/api/edit?' + q({ name: S.current }))).json())")
+        listed = lambda: ev("async () => (await (await api('/api/state')).json()).edited.includes(S.current)")
+
+        # Everything on, with a crop: then Reset all takes all of it off but the crop, and one Undo brings it back
+        ev("async () => { const g = S.edit.geometry; await saveEdit({ ...g, crop: [0.1, 0.1, 0.8, 0.8], aspect: 'free' }); }")
+        page.click('#gTabs [data-t="look"]')
+        page.locator("#looks .look").nth(2).click()
+        page.click('#gTabs [data-t="adjust"]')
+        assert "on" in page.get_attribute('#curveBtns [data-c="linear"]', "class")
+        page.click('#curveBtns [data-c="gentle"]')
+        assert "on" in page.get_attribute('#curveBtns [data-c="gentle"]', "class") and page.is_hidden("#curveBox")
+        page.click("#curveEdit")
+        assert page.is_visible("#curve") and page.inner_text("#curveEdit").strip() == "Hide graph"
+        page.click("#curveEdit")
+        ev("""() => { S.adjust.exposure = 0.5; S.adjust.masks = [{ kind: "linear", x0: .5, y0: .1, x1: .5, y1: .5, exposure: -.4, contrast: 0, warmth: 0, saturation: 0 }];
+            mixSet("blue", -0.4); syncSliders(); renderBig(); }""")
+        page.wait_for_timeout(1200)
+        full = ev("[S.look, JSON.stringify(S.adjust)]")
+        assert [ev(f"document.querySelector('#gTabs [data-t={k}] i').hidden") for k in ("look", "adjust", "mixer", "masks", "crop")] == [False] * 5
+        assert listed() and page.inner_text("#grExport") == "Export 1 edited…"
+        page.click("#reset")
+        page.wait_for_timeout(1200)
+        assert ev("S.look") == "neutral" and ev("gradeKey() === JSON.stringify(['neutral', defaults()])")
+        got = server()
+        assert not got["grade"] and [round(x, 3) for x in got["geometry"]["crop"]] == [0.1, 0.1, 0.8, 0.8]
+        assert not listed() and "edited" not in ev("document.querySelector('.thumb.active').className") and page.inner_text("#grExport") == "Export…"
+        page.keyboard.press("Meta+z")
+        page.wait_for_timeout(1200)
+        assert ev("[S.look, JSON.stringify(S.adjust)]") == full and listed()
+
+        # Picks and stars here are the Library's; T tags and never ticks
+        page.click('#gMarks [data-m="reject"]')
+        page.wait_for_function("(S.marks[S.current] || [])[0] === 'reject'")
+        page.keyboard.press("p")
+        page.wait_for_function("document.querySelector('#gMarks [data-m=pick]').className === 'pk'")
+        page.click('#gMarks [data-s="4"]')
+        page.wait_for_function("(S.marks[S.current] || [])[1] === 4")
+        assert "4★" in page.inner_text(".thumb.active .cap")
+        page.keyboard.press("t")
+        page.wait_for_selector("#tagBox:not([hidden])")
+        page.fill("#tgIn", "from grade")
+        page.click("#tgDone")
+        page.wait_for_function("$('gTag').textContent === '1 tag'")
+        assert ev("S.ticked.size") == 0
+
+        # Zoom: slider from the whole photo to 400%, Fit, 100%
+        ev("() => { const s = $('zSlider'); s.value = 1000; s.dispatchEvent(new Event('input')); }")
+        assert page.inner_text("#zLabel") == "400%"
+        page.click("#z100")
+        assert page.inner_text("#zLabel") == ev("Math.round(Math.max(1, fitScale()) * 100) + '%'")   # this small photo fits at just over 100%
+        page.click("#splitBtn")                                                # split shows the whole photo
+        page.wait_for_selector("#bigSplit:not([hidden])")
+        assert ev("GZ.fit") and "on" in page.get_attribute("#zFit", "class")
+        page.click("#splitBtn")
+        assert page.is_hidden("#bigSplit")
+        page.click('#zoomBar [data-s="grey"]')
+        assert ev("getComputedStyle($('center')).backgroundColor") == "rgb(119, 119, 119)"
+
+        # Crop tab opens the crop at once; Cancel leaves things as they were
+        page.click('#gTabs [data-t="crop"]')
+        page.wait_for_function("CR.on && CR.ww > 10")
+        assert page.is_hidden("#grExport") and page.is_hidden("#zoomBar")
+        page.click("#crCancel")
+        assert page.is_visible("#cropBtn") and page.is_visible("#grExport")
+
+        # The strip: ⌘-click ticks, the filter hides, \\ puts it away
+        thumbs = page.locator("#thumbs .thumb")
+        for i in (3, 4):
+            thumbs.nth(i).click(modifiers=["Meta"])
+        assert ev("S.current") == name and page.inner_text("#grExport") == "Export 2 ticked…" and page.inner_text("#copyGrade") == "Give to 2 ticked…"
+        page.click("#filmBtn")
+        page.get_by_role("menuitem", name="Picks (").click()
+        assert ev("stripShown().every(n => S.marks[n][0] === 'pick')") and page.inner_text("#filmBtn").strip() == "Picks"
+        page.click("#filmBtn")
+        page.get_by_role("menuitem", name="All photos").click()
+        page.keyboard.press("\\")
+        assert page.is_hidden("#thumbs")
+        page.click("#filmBtn")
+        assert page.is_visible("#thumbs")
+
+        # Give the grade to the ticked ones: it asks; Cancel does nothing
+        page.click("#copyGrade")
+        page.click("#grAskNo")
+        assert ev("S.edited.size") == 1
+        page.click("#copyGrade")
+        page.click("#grAskYes")
+        page.wait_for_function("S.edited.size === 3")
+
+        # A look of your own: masks and crop stay with the photo
+        page.click("#save")
+        page.keyboard.type("Test chrome p")                                    # keys typed in the box do nothing to the photo
+        page.keyboard.press("Enter")
+        page.wait_for_function("$('lookname').textContent === 'Test chrome p'")
+        assert ev("S.adjust.masks.length") == 1 and ev("S.adjust.exposure") == 0
+        page.click('#gTabs [data-t="look"]')
+        assert page.locator("#looks2 .look").count() == 1
+
+        # Export from the menu: this photo only
+        page.click("#grExport")
+        page.get_by_role("menuitem", name="This photo only").click()
+        page.wait_for_function("S.exported.has(S.current)", timeout=60000)
+        assert ev("[...S.exported].length") >= 1 and page.inner_text(".thumb.active .cap b") == "graded"
+        browser.close()
+    assert not errors, errors
+
+
+def _drag(page, src, to, steps=12):
+    """Drag from the middle of a box to a point."""
+    x, y = src["x"] + src["width"] / 2, src["y"] + src["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    for k in range(1, steps + 1):
+        page.mouse.move(x + k * (to[0] - x) / steps, y + k * (to[1] - y) / steps)
+    page.mouse.up()
+    page.wait_for_timeout(450)
+
+
+def test_essays_screen(app):
+    """Essays: the essay menu, piles on the table, dragging several, the drawer, spreads, notes, keys, Add photos."""
+    from playwright.sync_api import sync_playwright
+    os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(BROWSERS)
+    errors = []
+    with sync_playwright() as p:
+        page = _page(p, app, errors=errors)
+        page.on("dialog", lambda d: (errors.append("a browser dialog: " + d.message), d.accept()))
+        ev = page.evaluate
+        order, table = "ES.photos.map(p => p.id)", "ltTableShown()"
+        ev(f"async () => {{ setTab('essay'); await esLoad({app['essay']}); }}")
+        page.wait_for_function("LT.data && LT.data.essay === ES.id", timeout=120000)
+        ev("async () => { $('esNote').textContent = ''; esNotesShow(false); esView('table'); }")
+        page.wait_for_timeout(500)
+        # Take two out with the keyboard, so there are prints on the table
+        while ev("ltTableIds().length") < 3:
+            page.locator("#esBoard .ltPrint").last.locator(".ph").click()
+            page.keyboard.press("Delete")
+            page.wait_for_timeout(400)
+        start, on = ev(order), ev(table)
+        assert f"{len(start)} in the essay · {len(on)} on the table" == page.inner_text("#esSub")
+        # The table is above the row; no drawer in this view
+        assert page.locator("#ltTable").bounding_box()["y"] < page.locator("#esBoard").bounding_box()["y"]
+        assert page.is_hidden("#ltDrawBtn")
+        # ⌘-click two, New pile takes them and asks for its name
+        pr = lambda i: page.locator(f'#ltTable .ltPrint[data-id="{i}"]')
+        pr(on[0]).locator(".ph").click()
+        pr(on[1]).locator(".ph").click(modifiers=["Meta"])
+        assert page.locator("#ltTable .ltPrint.sel").count() == 2
+        page.click("#ltNewPile")
+        page.keyboard.type("Night")
+        page.keyboard.press("Enter")
+        assert ev("ES.piles") == [{"name": "Night", "ids": on[:2]}]
+        assert page.locator(".ltPile").count() == 2 and "Unsorted" in page.inner_text(".ltPile >> nth=0")
+        page.keyboard.press("Escape")
+        # Drag a third into the pile, undo, redo
+        pile = lambda k: page.locator(f'.ltPile[data-pile="{k}"]')
+        b = pile(0).bounding_box()
+        _drag(page, pr(on[2]).locator(".ph").bounding_box(), (b["x"] + 40, b["y"] + 50))
+        assert on[2] in ev("ES.piles[0].ids") and ev(order) == start
+        page.keyboard.press("Meta+z")
+        assert on[2] not in ev("ES.piles[0].ids")
+        page.click("#esRedo")
+        assert on[2] in ev("ES.piles[0].ids")
+        # Saved with the essay
+        ev("esSaveNow()")
+        assert ev(f"async () => (await (await api('/api/essays/{app['essay']}')).json()).piles")[0]["name"] == "Night"
+        # Two at once down into the essay, then one back: it returns to its pile
+        page.locator(".ltPile .ph1 button").click()
+        page.get_by_role("menuitem", name="Select its prints").click()
+        assert page.locator("#ltTable .ltPrint.sel").count() == 3
+        page.wait_for_timeout(400)
+        b = page.locator("#esBoard .ltPrint").first.bounding_box()
+        _drag(page, pr(on[0]).locator(".ph").bounding_box(), (b["x"] - 6, b["y"] + 40))
+        now = ev(order)
+        assert sorted(now[:3]) == sorted(on[:3]) and now[3:] == start, (now, on, start)
+        assert ev("LT.data && ltTableIds().length") == len(on) - 3
+        page.locator("#esBoard .ltPrint").first.locator(".ph").click()
+        page.keyboard.press("Delete")
+        page.wait_for_timeout(400)
+        assert pile(0).locator(f'.ltPrint[data-id="{now[0]}"]').count() == 1
+        # Wall: the table is a drawer below; hide and show it; drag from it into the wall
+        page.click('#esTop [data-view="wall"]')
+        page.wait_for_timeout(500)
+        assert page.locator("#ltTableWrap").bounding_box()["y"] > page.locator("#esBoard").bounding_box()["y"]
+        page.click("#ltDrawBtn")
+        assert page.is_hidden("#ltTable") and page.is_hidden("#ltNewPile")
+        page.click("#ltDrawBtn")
+        page.locator("#ltChips button", has_text="Night").click()
+        n = ev("ES.photos.length")
+        b = page.locator("#esBoard .ltPrint").first.bounding_box()
+        _drag(page, page.locator("#ltDraw .ltPrint .ph").first.bounding_box(), (b["x"] - 4, b["y"] + 40))
+        assert ev("ES.photos.length") == n + 1 and ev("ES.photos[0].id") == now[0]
+        # and back out, onto the drawer
+        b = page.locator("#ltDraw").bounding_box()
+        _drag(page, page.locator("#esBoard .ltPrint .ph").first.bounding_box(), (b["x"] + 200, b["y"] + 30))
+        assert ev("ES.photos.length") == n and ev(f"ltPileOf({now[0]})") == 0
+        # Each view keeps its own print size
+        ev("() => { $('ltSize').value = 300; $('ltSize').oninput(); }")
+        page.click('#esTop [data-view="spreads"]')
+        page.wait_for_timeout(500)
+        assert ev("$('ltSize').value") != "300" and page.locator("#esBoard .esSpread").count() >= 2
+        # Spreads: page 1 is alone on the right; drag the last photo before the first; a pair on facing pages
+        assert ev("document.querySelector('.esSpread .esPage.left').classList.contains('blank')")
+        last = ev(order)[-1]
+        a = page.locator("#esBoard .esPage:not(.blank)").first.bounding_box()
+        _drag(page, page.locator(f'#esBoard .ltPrint[data-id="{last}"] .ph').bounding_box(), (a["x"] + 4, a["y"] + 8))
+        assert ev(order)[0] == last and page.locator(".ltGhost, .insL, .insR").count() == 0
+        page.locator("#esBoard .ltPrint .ph").nth(1).click()
+        page.keyboard.press("c")
+        page.wait_for_timeout(400)
+        pair = ev("ES.photos.filter(p => p.pairWith != null).map(p => [p.id, p.pairWith])[0]")
+        assert pair and page.locator("#esBoard .esPages .clip").count() == 1
+        assert ev("(() => { const s = document.querySelector('.esPages:has(.clip)'); return [...s.querySelectorAll('.ltPrint')].map(x => +x.dataset.id); })()") == pair
+        page.locator("#esBoard .clip").click()                            # a click on the clip unclips
+        assert page.locator("#esBoard .clip").count() == 0
+        # A pair that opens the essay: its two pages face each other, and every photo is still there
+        page.locator("#esBoard .ltPrint .ph").first.click()
+        page.keyboard.press("c")
+        page.wait_for_timeout(400)
+        assert ev("ES.photos[0].pairWith === ES.photos[1].id")
+        assert page.locator("#esBoard .ltPrint").count() == ev("ES.photos.length")
+        assert page.locator("#esBoard .esSpread").first.locator(".ltPrint").count() == 2
+        page.keyboard.press("c")
+        # A title in Spreads: Return
+        page.locator("#esBoard .ltPrint .ph").first.click()
+        page.keyboard.press("Enter")
+        page.keyboard.type("Opening")
+        page.keyboard.press("Enter")
+        assert ev("ES.photos[0].title") == "Opening"
+        # T opens the tag box; P does nothing here
+        before = ev(order)
+        page.keyboard.press("p")
+        assert page.locator("#esBoard .clip").count() == 0 and ev(order) == before
+        page.keyboard.press("t")
+        assert page.is_visible("#tagBox")
+        page.keyboard.press("Escape")
+        assert page.is_hidden("#tagBox")
+        # A mark between two photos opens the photos that would fit there; Esc closes what it opened
+        page.click('#esTop [data-view="table"]')
+        page.wait_for_timeout(500)
+        page.locator("#esBoard .lnk").first.click()
+        assert page.is_visible("#esPanel") and "Between no. 1 and 2" == page.inner_text("#esPanelTitle")
+        page.keyboard.press("Escape")
+        assert page.is_hidden("#esInsp")
+        # Notes: open, stay open over a reload
+        page.click("#esNotesBtn")
+        assert page.is_visible("#ltMFlow") and page.locator("#ltRibbon .b").count() == len(before)
+        page.reload()
+        page.wait_for_timeout(1500)
+        page.get_by_role("button", name="Essays", exact=True).first.click()
+        page.wait_for_function(f"ES.id === {app['essay']} && LT.data", timeout=60000)      # the last essay opens by itself
+        assert page.is_visible("#ltMFlow")
+        page.click("#esNotesBtn")
+        # The menu on the name: rename, the list, delete asks first
+        page.click("#esNameBtn")
+        page.wait_for_selector("#esList .esItem.on")
+        old = page.input_value("#esTitle")
+        page.fill("#esTitle", "Renamed")
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(500)
+        assert page.inner_text("#esNameBtn").strip() == "Renamed" and page.is_hidden("#esMenu")
+        ev(f"async () => {{ $('esTitle').value = {json.dumps(old)}; await $('esTitle').onchange(); }}")
+        page.click("#esNameBtn")
+        page.click("#esDelete")
+        assert "Delete the essay" in page.inner_text("#grAsk")
+        page.locator("#grAsk button", has_text="Cancel").click()
+        assert ev("ES.id") == app["essay"]
+        page.keyboard.press("Escape")
+        assert page.is_hidden("#esMenu")
+        # Add photos…: the Library with a bar; what is chosen lands on the table, outlined
+        ids = ev(f"async () => {{ const have = new Set([...{order}, ...ltTableIds()]); return (await (await api('/api/library/search?cats=&limit=200')).json()).results.map(r => r.id).filter(i => !have.has(i)); }}")
+        page.click("#esAdd")
+        page.wait_for_selector("#lbAddBar >> text=Adding photos to")
+        page.wait_for_timeout(1500)
+        assert page.is_disabled("#lbAddGo") and page.is_hidden("#lbEssay")
+        n = ev("ES.photos.length")
+        ev("lbSelect(0, {})")
+        chosen = ev("lbSel()[0].id")
+        page.click("#lbAddGo")
+        page.wait_for_function(f"!$('essayView').hidden && LT.data && [...ltIds(), ...ltTableIds()].includes({chosen})", timeout=60000)
+        page.wait_for_timeout(600)
+        assert ev("ES.photos.length") == n and page.is_hidden("#lbAddBar")
+        if chosen in ids:
+            assert chosen in ev("ltTableIds()") and ev(f"LT.multi.has({chosen})")
+        # Leaving by another tab puts the Library back to normal
+        page.click("#esAdd")
+        page.wait_for_selector("#lbAddBar >> text=Adding photos to")
+        page.get_by_role("button", name="Grade", exact=True).first.click()
+        page.get_by_role("button", name="Library", exact=True).first.click()
+        assert page.is_hidden("#lbAddBar")
+        # Remove the pile: its prints go to Unsorted
+        page.get_by_role("button", name="Essays", exact=True).first.click()
+        page.click('#esTop [data-view="table"]')
+        page.locator(".ltPile .ph1 button").click()
+        page.get_by_role("menuitem", name="Remove this pile").click()
+        assert ev("ES.piles") == [] and page.locator(".ltPile .ph1").count() == 0
+        ev("esSaveNow()")
+        page.context.browser.close()
+    assert not errors, errors

@@ -11,7 +11,9 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 PROJECT="$(cd "$HERE/.." && pwd)"
 DEST="${1:-/Applications}"
 KIND="${2:-project}"
-NAME="Pyro Lab"
+NAME="${APP_NAME:-Pyro Lab}"                         # make_trial.sh sets these three
+BUNDLE_ID="${BUNDLE_ID:-com.andrewchew.filmlookstudio}"
+PORT="${APP_PORT:-8765}"
 APP="$DEST/$NAME.app"
 VERSION="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$PROJECT/filmlook/__init__.py")"
 BUILD_NO="$(cd "$PROJECT" && git rev-list --count HEAD 2>/dev/null || echo 1)"
@@ -25,6 +27,7 @@ cp "$TMP/$NAME" "$APP/Contents/MacOS/$NAME"
 
 # icon
 "$PROJECT/.venv/bin/python" "$HERE/make_icon.py" "$TMP/icon.png"
+if [ -n "$ICON_LABEL" ]; then "$PROJECT/.venv/bin/python" "$HERE/label_icon.py" "$TMP/icon.png" "$ICON_LABEL"; fi
 mkdir "$TMP/icon.iconset"
 for s in 16 32 128 256 512; do
   sips -z $s $s "$TMP/icon.png" --out "$TMP/icon.iconset/icon_${s}x${s}.png" >/dev/null
@@ -44,7 +47,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>CFBundleExecutable</key><string>$NAME</string>
-  <key>CFBundleIdentifier</key><string>com.andrewchew.filmlookstudio</string>
+  <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
+  <key>FLSPort</key><string>$PORT</string>
   <key>CFBundleName</key><string>$NAME</string>
   <key>CFBundleDisplayName</key><string>$NAME</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>

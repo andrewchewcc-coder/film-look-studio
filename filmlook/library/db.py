@@ -223,6 +223,18 @@ CREATE TABLE IF NOT EXISTS essay_versions (
     items      TEXT NOT NULL,                     -- JSON [{photo_id, locked, title}] in order
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+-- Photos waiting for (live_at empty) or put on the website's Single frames page.
+CREATE TABLE IF NOT EXISTS publish_frames (
+    photo_id  INTEGER PRIMARY KEY REFERENCES photos(id),
+    caption   TEXT NOT NULL DEFAULT '',
+    alt       TEXT NOT NULL DEFAULT '',
+    position  TEXT NOT NULL DEFAULT 'end',        -- start / end of the page
+    strip_gps INTEGER NOT NULL DEFAULT 1,
+    added_at  TEXT NOT NULL,
+    live_at   TEXT,
+    link      TEXT,
+    media_id  INTEGER                             -- its picture in the website's Media Library
+);
 CREATE TABLE IF NOT EXISTS pair_marks (
     a          INTEGER NOT NULL,                  -- photo ids, a < b
     b          INTEGER NOT NULL,

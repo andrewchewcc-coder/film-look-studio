@@ -298,3 +298,25 @@ def test_a_small_only_jpg_is_flagged_and_a_web_copy_never_beats_the_full_export(
     # photo 3: never exported -> not flagged (the RAW is rendered)
     assert essay.export_row(con, 2)["rel_path"] == "b.jpg"
     assert essay.small_sources(con, [1, 2, 3]) == {1: 880}
+
+
+def test_table_piles_and_photos_put_on_the_table():
+    import sqlite3
+    con = sqlite3.connect(":memory:"); con.row_factory = sqlite3.Row
+    con.executescript("""CREATE TABLE photos (id INTEGER PRIMARY KEY);
+        CREATE TABLE essays (id INTEGER PRIMARY KEY, name, look, target, source, updated_at);
+        CREATE TABLE essay_items (essay_id, photo_id, pos, locked DEFAULT 0, title, paired DEFAULT 0, PRIMARY KEY (essay_id, photo_id));""")
+    con.executemany("INSERT INTO photos VALUES (?)", [(i,) for i in range(1, 9)])
+    eid = essay.create(con, "T", {"type": "photos", "ids": [1, 2, 3, 4]})
+    essay.set_order(con, eid, [1, 2])
+    pool = lambda: essay.essay_pool(con, essay._essay_source(con, eid))
+    assert essay.put_on_table(con, eid, [2, 3, 5, 6, 5]) == 2 and pool() == [1, 2, 3, 4, 5, 6]     # 2 and 3 were there
+    assert essay.put_on_table(con, eid, [5], quick=True) == 0
+    assert [i["photo_id"] for i in essay.items(con, eid)] == [1, 2]                                 # the essay is as it was
+    essay.set_piles(con, eid, [{"name": " Night ", "ids": [3, 5, 5]}, {"name": "", "ids": [5, 7]}])
+    assert essay._essay_source(con, eid)["piles"] == [{"name": "Night", "ids": [3, 5]}, {"name": "Pile", "ids": [7]}]
+    assert pool() == [1, 2, 3, 4, 5, 6, 7]                                                          # a pile keeps its photos
+    con.execute("DELETE FROM photos WHERE id=7")
+    assert pool() == [1, 2, 3, 4, 5, 6]                                                             # gone from the library
+    essay.set_piles(con, eid, [])
+    assert pool() == [1, 2, 3, 4, 5, 6]

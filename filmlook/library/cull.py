@@ -232,6 +232,9 @@ def scope_photo_ids(con, scope):
         args += list(cats)
     if scope.get("folder_id"):
         where.append("p.folder_id = ?"); args.append(int(scope["folder_id"]))
+    if scope.get("folder_ids"):                 # several shoots together (e.g. both days of one import)
+        ids = [int(i) for i in scope["folder_ids"]]
+        where.append(f"p.folder_id IN ({','.join('?' * len(ids))})"); args += ids
     if scope.get("date_from"):
         where.append("p.capture_time >= ?"); args.append(scope["date_from"])
     if scope.get("date_to"):
@@ -269,12 +272,50 @@ def start_session(con, scope, label):
     return sid
 
 
+def _scope_folders(sc):
+    return [int(i) for i in sc.get("folder_ids") or ([sc["folder_id"]] if sc.get("folder_id") else [])]
+
+
+def _is_shoot_cull(sc):
+    return bool(_scope_folders(sc)) and not (sc.get("date_from") or sc.get("date_to") or sc.get("new"))
+
+
+def shoot_status(con):
+    """{folder id: {"session", "groups", "done", "finished"}} for every shoot that was culled, or is part-way:
+    its unfinished cull first, else the newest one. A shoot whose photos were (nearly) all gone through in culls
+    of a date range counts as finished too, with "session" None."""
+    count = {r[0]: (r[1], r[2] or 0) for r in con.execute(
+        "SELECT session_id, COUNT(*), SUM(done) FROM cull_groups GROUP BY session_id")}
+    out, other = {}, []
+    for r in con.execute("SELECT id, scope, finished_at FROM cull_sessions ORDER BY id DESC"):
+        sc = json.loads(r["scope"] or "{}")
+        if not _is_shoot_cull(sc):
+            other.append(r["id"])
+            continue
+        groups, done = count.get(r["id"], (0, 0))
+        for f in _scope_folders(sc):
+            if f not in out or (out[f]["finished"] and not r["finished_at"]):
+                out[f] = {"session": r["id"], "groups": groups, "done": done, "finished": bool(r["finished_at"])}
+    if other:
+        seen = set()
+        for r in con.execute(f"SELECT photo_ids FROM cull_groups WHERE done=1 AND session_id IN ({','.join('?' * len(other))})", other):
+            seen.update(json.loads(r[0]))
+        total, hit = {}, {}
+        for pid, f in con.execute("SELECT id, folder_id FROM photos"):
+            total[f] = total.get(f, 0) + 1
+            hit[f] = hit.get(f, 0) + (pid in seen)
+        for f, n in total.items():
+            if f not in out and hit[f] >= 0.9 * n:
+                out[f] = {"session": None, "groups": 0, "done": 0, "finished": True}
+    return out
+
+
 def shoot_session(con, folder_id):
     """The most recent cull of this shoot (any categories), unfinished ones first, or None."""
     best = None
     for r in con.execute("SELECT id, scope, finished_at FROM cull_sessions ORDER BY id DESC"):
         sc = json.loads(r["scope"] or "{}")
-        if sc.get("folder_id") == folder_id and not sc.get("date_from") and not sc.get("new"):
+        if _is_shoot_cull(sc) and folder_id in _scope_folders(sc):
             if r["finished_at"] is None:
                 return r["id"]
             best = best or r["id"]

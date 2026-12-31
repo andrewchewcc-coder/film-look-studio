@@ -8,7 +8,9 @@
 import Cocoa
 import WebKit
 
-let appURL = URL(string: "http://127.0.0.1:8765/")!
+// The trial version (make_trial.sh) runs beside the everyday app on its own port.
+let appPort = Bundle.main.object(forInfoDictionaryKey: "FLSPort") as? String ?? "8765"
+let appURL = URL(string: "http://127.0.0.1:\(appPort)/")!
 let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Pyro Lab"
 
 // The page's web view, remembering the last mouse-down so a drag that starts in the page (a photo dragged out

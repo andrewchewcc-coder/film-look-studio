@@ -62,6 +62,8 @@ def get_password(s=None):
 
 def save_settings(site, user, password=None):
     """Save the site and user; the password (if given) goes into the Keychain only."""
+    from . import trial
+    trial.guard()
     s = {"site": normalise_site(site), "user": (user or "").strip()}
     if not s["site"] or not s["user"]:
         raise ValueError("Enter your website address and WordPress username.")
@@ -78,6 +80,8 @@ def save_settings(site, user, password=None):
 
 def forget():
     """Disconnect: remove the saved site and the Keychain password."""
+    from . import trial
+    trial.guard()
     s = load_settings()
     if s.get("site"):
         subprocess.run(["security", "delete-generic-password", "-s", KEYCHAIN_SERVICE, "-a", _account(s)],
@@ -95,6 +99,9 @@ class WPError(Exception):
 
 
 def _request(method, path, s=None, password=None, data=None, headers=None, query=None, raw=None):
+    if method != "GET":
+        from . import trial
+        trial.guard()
     s = s or load_settings()
     password = password or get_password(s)
     if not s.get("site"):
@@ -238,6 +245,8 @@ def _save_web(im, src, strip_gps, dst):
 def upload_media(path, title, alt, s=None, password=None, caption=None):
     """Upload one JPEG to the Media Library; returns {"id", "url", "thumb"}. A caption (if given)
     is the Media Library caption, which the theme prints under the photo."""
+    from . import trial
+    trial.guard()
     import urllib.parse as up
     data = Path(path).read_bytes()
     name = up.quote(Path(path).name)
@@ -271,6 +280,8 @@ def web_name(item):
 def upload_essay(con, essay_id, job=None, cancelled=lambda: False, poll=3.0):
     """Prepare the photos, upload them, and create a DRAFT post. Never edits or deletes anything.
     Returns {"post_id", "edit", "preview"}."""
+    from . import trial
+    trial.guard()
     import tempfile
     import time
     from datetime import datetime
@@ -518,6 +529,8 @@ def _remember_name(name):
 def upload_single(con, photo_id, caption="", alt="", position="end", size=2048, strip_gps=True, job=None,
                   cancelled=lambda: False):
     """Upload one photo and add it to the live Single frames page. Returns {"media_id", "link", "edit", "visible"}."""
+    from . import trial
+    trial.guard()
     import tempfile
     job = job if job is not None else {}
     job.update(total=4, done=0, current="checking your Single frames page")
@@ -554,6 +567,124 @@ def upload_single(con, photo_id, caption="", alt="", position="end", size=2048, 
     job.update(done=4, current="")
     return {"media_id": m["id"], "link": page["link"], "count": len(have), "visible": _visible(page["link"], m["url"]),
             "edit": f"{s['site']}/wp-admin/post.php?post={page['id']}&action=edit"}
+
+
+# --- The Publish tab's list -----------------------------------------------------------------------
+# Essays: essays.source.publish_ready = when it was sent to Publish (False = taken off the list; missing = never sent,
+# or sent on as a draft). Single frames: table publish_frames, one row per photo; live_at = added to the live page.
+
+def set_ready(con, essay_id, on):
+    from datetime import datetime
+    src = json.loads(con.execute("SELECT source FROM essays WHERE id=?", (essay_id,)).fetchone()["source"] or "{}")
+    if on is None:
+        src.pop("publish_ready", None)
+    elif not on:
+        src["publish_ready"] = False
+    elif not src.get("publish_ready"):
+        src["publish_ready"] = datetime.now().isoformat(timespec="minutes")
+    con.execute("UPDATE essays SET source=? WHERE id=?", (json.dumps(src), essay_id))
+    con.commit()
+
+
+def add_frames(con, photo_ids, captions=None):
+    """Put photos on the Single frames list. Returns how many are new there; a photo already live comes back as waiting."""
+    from datetime import datetime
+    now, n = datetime.now().isoformat(), 0
+    last = con.execute("SELECT position FROM publish_frames ORDER BY added_at DESC, rowid DESC LIMIT 1").fetchone()
+    for pid in dict.fromkeys(photo_ids):
+        if not con.execute("SELECT 1 FROM photos WHERE id=?", (pid,)).fetchone():
+            continue
+        cap = ((captions or {}).get(pid) or "").strip()[:200]
+        row = con.execute("SELECT live_at, caption FROM publish_frames WHERE photo_id=?", (pid,)).fetchone()
+        if row and row["live_at"] is None:
+            if cap and not row["caption"]:
+                con.execute("UPDATE publish_frames SET caption=? WHERE photo_id=?", (cap, pid))
+            continue
+        con.execute("""INSERT INTO publish_frames (photo_id, caption, position, added_at) VALUES (?,?,?,?)
+                       ON CONFLICT(photo_id) DO UPDATE SET live_at=NULL, added_at=excluded.added_at,
+                       caption=CASE WHEN excluded.caption<>'' THEN excluded.caption ELSE caption END""",
+                    (pid, cap, last["position"] if last else "end", now))
+        n += 1
+    con.commit()
+    return n
+
+
+def save_frame(con, photo_id, **k):
+    for c in ("caption", "alt", "position", "strip_gps"):
+        if c in k:
+            v = k[c]
+            con.execute(f"UPDATE publish_frames SET {c}=? WHERE photo_id=?",
+                        (int(v) if c == "strip_gps" else v.strip()[:250], photo_id))
+    con.commit()
+
+
+def remove_frame(con, photo_id):
+    con.execute("DELETE FROM publish_frames WHERE photo_id=?", (photo_id,))
+    con.commit()
+
+
+def frame_live(con, photo_id, caption, link, media_id=None):
+    from datetime import datetime
+    add_frames(con, [photo_id])
+    con.execute("UPDATE publish_frames SET caption=?, live_at=?, link=?, media_id=? WHERE photo_id=?",
+                ((caption or "").strip(), datetime.now().isoformat(timespec="minutes"), link, media_id, photo_id))
+    con.commit()
+
+
+def queue(con):
+    """Everything the Publish tab lists, from this library only (no website, no reading of photos)."""
+    from . import edits
+    from .library import essay_out
+    es = []
+    for e in con.execute("SELECT id, name, source FROM essays ORDER BY updated_at DESC").fetchall():
+        src = json.loads(e["source"] or "{}")
+        pub, ready = src.get("publish") or {}, src.get("publish_ready")
+        if not ready and not pub.get("post_id"):
+            continue
+        its = con.execute("SELECT photo_id, title, paired FROM essay_items WHERE essay_id=? ORDER BY pos", (e["id"],)).fetchall()
+        es.append({"id": e["id"], "name": e["name"], "count": len(its), "pairs": sum(1 for i in its if i["paired"]),
+                   "untitled": sum(1 for i in its if not (i["title"] or "").strip()), "cover": [i["photo_id"] for i in its[:2]],
+                   "ready": ready, "post_id": pub.get("post_id"), "link": pub.get("link"), "uploaded": pub.get("uploaded"),
+                   "title": pub.get("title") or e["name"]})
+    rows = con.execute("""SELECT q.*, p.capture_time, fo.rel_path AS folder FROM publish_frames q JOIN photos p ON p.id = q.photo_id
+                          LEFT JOIN files f ON f.id = p.primary_file_id LEFT JOIN folders fo ON fo.id = p.folder_id
+                          ORDER BY q.added_at DESC, q.rowid""").fetchall()
+    plan = {x["photo_id"]: x for x in essay_out.plan_photos(con, [(r["photo_id"], "") for r in rows])}
+    frames = []
+    for r in rows:
+        x = plan[r["photo_id"]]
+        g = edits.get_grade(Path(x["src"])) if x["kind"] == "raw" and x["online"] else None
+        frames.append({"id": r["photo_id"], "stem": x["stem"], "time": r["capture_time"], "shoot": Path(r["folder"] or "").name,
+                       "caption": r["caption"], "alt": r["alt"], "position": r["position"], "strip_gps": bool(r["strip_gps"]),
+                       "graded": "export" if x["kind"] == "graded" else "app" if g else None, "online": x["online"],
+                       "drive": x["drive"], "live": r["live_at"], "link": r["link"]})
+    return {"essays": es, "frames": frames}
+
+
+def post_states(con):
+    """{essay id: {"status", "link", "date"}} for the posts made from essays; status "gone" = not on the website any more
+    (deleted, or in the Bin). Reads only."""
+    posts = {}
+    for e in con.execute("SELECT id, source FROM essays").fetchall():
+        pid = ((json.loads(e["source"] or "{}")).get("publish") or {}).get("post_id")
+        if pid:
+            posts[e["id"]] = int(pid)
+    if not posts:
+        return {}
+    ids = sorted(set(posts.values()))
+    got = {}
+    for k in range(0, len(ids), 100):
+        for p in _request("GET", "wp/v2/posts", query={"include": ",".join(map(str, ids[k:k + 100])), "per_page": 100,
+                                                       "status": "any", "context": "edit", "_fields": "id,status,link,date"}) or []:
+            got[p["id"]] = {"status": p["status"], "link": p["link"], "date": p.get("date")}
+    return {eid: got.get(pid) or {"status": "gone", "link": None, "date": None} for eid, pid in posts.items()}
+
+
+def frames_on_page(con):
+    """[photo ids] of the single frames sent from here that are still on the page. Reads only."""
+    rows = con.execute("SELECT photo_id, media_id FROM publish_frames WHERE live_at IS NOT NULL AND media_id IS NOT NULL").fetchall()
+    have = set(page_images(single_page()["raw"])) if rows else set()
+    return [r["photo_id"] for r in rows if r["media_id"] in have]
 
 
 # --- Andrew Chew Folio theme (from Nov 2026) ------------------------------------------------------

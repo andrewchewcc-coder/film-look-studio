@@ -64,6 +64,8 @@ def check(key=None):
 
 def save_key(key):
     """Check the key with Anthropic, then keep it in the Keychain (never in a file)."""
+    from . import trial
+    trial.guard()
     key = (key or "").strip()
     if not key.startswith("sk-ant-"):
         raise ValueError("That doesn't look like a Claude API key (they start with sk-ant-).")
@@ -75,6 +77,8 @@ def save_key(key):
 
 
 def forget():
+    from . import trial
+    trial.guard()
     subprocess.run(["security", "delete-generic-password", "-s", KEYCHAIN_SERVICE, "-a", ACCOUNT], capture_output=True)
 
 

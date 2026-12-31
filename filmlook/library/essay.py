@@ -750,13 +750,56 @@ def _essay_source(con, essay_id):
     return json.loads(row[0] or "{}") if row else {}
 
 
+def essay_pool(con, src):
+    """Every photo an essay can use: the ones it was chosen from, those put on its table later (`extra`) and those
+    in its piles. Photos no longer in the library are left out."""
+    try:
+        ids = list(source_photo_ids(con, src))
+    except ValueError:
+        ids = []
+    have = set(ids)
+    more = [p for p in dict.fromkeys(list(src.get("extra") or []) + [p for x in src.get("piles") or [] for p in x["ids"]])
+            if p not in have]
+    for k in range(0, len(more), 500):
+        part = more[k:k + 500]
+        known = {r[0] for r in con.execute(f"SELECT id FROM photos WHERE id IN ({','.join('?' * len(part))})", part)}
+        ids += [p for p in part if p in known]
+    return ids
+
+
+def put_on_table(con, essay_id, photo_ids, quick=False):
+    """Photos to choose from: on the essay's table, not in the essay. Returns how many are new there.
+    `quick` skips asking the essay's own source (a search can take seconds): the table drops doubles anyway."""
+    src = _essay_source(con, essay_id)
+    have = {it["photo_id"] for it in items(con, essay_id)} | set(src.get("extra") or [])
+    have |= set(src.get("ids") or []) if quick else set(essay_pool(con, src))
+    new = [p for p in dict.fromkeys(int(i) for i in photo_ids) if p not in have]
+    if new:
+        src["extra"] = list(src.get("extra") or []) + new
+        con.execute("UPDATE essays SET source=?, updated_at=datetime('now') WHERE id=?", (json.dumps(src), essay_id))
+        con.commit()
+    return len(new)
+
+
+def set_piles(con, essay_id, piles):
+    """The piles you sort the table into: [{name, ids}]. A photo is in one pile at most; an empty pile is kept.
+    A photo that goes into the essay keeps its pile, so it comes back to it."""
+    seen, out = set(), []
+    for p in piles:
+        ids = [int(i) for i in dict.fromkeys(p.get("ids") or []) if int(i) not in seen]
+        seen.update(ids)
+        out.append({"name": (str(p.get("name") or "").strip() or "Pile")[:40], "ids": ids})
+    src = _essay_source(con, essay_id)
+    if (src.get("piles") or []) != out:
+        src["piles"] = out
+        con.execute("UPDATE essays SET source=? WHERE id=?", (json.dumps(src), essay_id))
+        con.commit()
+
+
 def bench(con, essay_id):
     """The photos from the essay's pool that aren't in it, best first, each with why not."""
     src = _essay_source(con, essay_id)
-    try:
-        pool = source_photo_ids(con, src)
-    except ValueError:
-        pool = []
+    pool = essay_pool(con, src)
     current = [it["photo_id"] for it in items(con, essay_id)]
     rest = [i for i in pool if i not in set(current)]
     if not rest:
@@ -838,7 +881,9 @@ def replacements(con, essay_id, photo_id, limit=5):
 def rechoose(con, essay_id, brief):
     """Choose again from the essay's pool with a (changed) brief. Locked photos stay where they are."""
     src = _essay_source(con, essay_id)
-    pool = source_photo_ids(con, src)
+    pool = essay_pool(con, src)
+    if not pool:
+        raise ValueError("No photos to choose from. Add some to the table first.")
     its = items(con, essay_id)
     locked = [it["photo_id"] for it in its if it["locked"]]
     locked_pos = {it["photo_id"]: it["pos"] for it in its if it["locked"]}
@@ -1464,14 +1509,11 @@ def table(con, essay_id):
     from . import craft
     src = _essay_source(con, essay_id)
     current = [it["photo_id"] for it in items(con, essay_id)]
-    try:
-        pool = source_photo_ids(con, src)
-    except ValueError:
-        pool = []
-    pool = list(dict.fromkeys(current + [p for p in pool if p not in set(current)]))
-    st_all = strength(con, pool)
-    if len(pool) > TABLE_MAX:
-        rest = sorted(pool[len(current):], key=lambda p: -st_all.get(p, 0))
+    pool = list(dict.fromkeys(current + essay_pool(con, src)))
+    st_all, total = strength(con, pool), len(pool)
+    if len(pool) > TABLE_MAX:                  # what you put there or sorted by hand always shows, then the strongest
+        own = set(src.get("extra") or []) | {p for x in src.get("piles") or [] for p in x["ids"]}
+        rest = sorted(pool[len(current):], key=lambda p: (p not in own, -st_all.get(p, 0)))
         pool = current + rest[:max(0, TABLE_MAX - len(current))]
     f = ensure_features(con, pool)
     key = (essay_id, tuple(sorted(pool)), tuple(sorted((p, f[p].get("source")) for p in pool if p in f)))
@@ -1521,6 +1563,7 @@ def table(con, essay_id):
     if _table_cache.get(("pairs", essay_id), (None,))[0] != pk:
         _table_cache[("pairs", essay_id)] = (pk, [[p["a"], p["b"], p["reason"], p["score"], p["mark"]]
                                                   for p in rank_pairs(con, pool_ids, limit=None, per_photo=3)])
+    out["total"] = total
     out["pairs"] = _table_cache[("pairs", essay_id)][1]
     ai = {p.get("photo_id"): p for p in (src.get("ai_review") or {}).get("photos", []) if p.get("photo_id")}
     out["ai"] = {pid: {"verdict": a.get("verdict"), "note": a.get("note"), "caption": a.get("caption")} for pid, a in ai.items()}

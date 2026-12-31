@@ -1,6 +1,6 @@
 # Pyro Lab (formerly Film Look Studio)
 
-Version in `filmlook/__init__.py` (`__version__`, now 0.2.5; shown in ⚙ Settings and About). Bump it for each
+Version in `filmlook/__init__.py` (`__version__`, now 0.2.6; shown in ⚙ Settings and About). Bump it for each
 release to friends. The Python package stays `filmlook`; the bundle id stays com.andrewchew.filmlookstudio (keeps
 WKWebView prefs and macOS permissions). Keychain service names are still "Film Look Studio – …" (internal).
 
@@ -16,7 +16,8 @@ WKWebView prefs and macOS permissions). Keychain service names are still "Film L
   Resources/exiftool, put on PATH by Resources/launch.sh. Built-in looks only (not looks/user); in the frozen app user
   looks are saved in <library>/looks. The search model (~1.4 GB) downloads on the first scan. Nothing personal goes in.
 - Publish is hidden unless ⚙ Settings › Website › "Show Publish" is on (`show_publish`; default on only where a
-  website was connected before). `body.nopub` hides #lbPublish, the Essays "Website draft" tab and `.pubOnly`.
+  website was connected before). `body.nopub` (`noPub()`) hides #lbPublish and `.pubOnly`;
+  the Publish tab stays, for files (JPG folder, book, contact sheet).
 
 - Open recipe (Grade, `#grOpen` / `grOpen`, `.recipeOnly`) is hidden unless ⚙ Settings › Pyro Proof is ticked (`show_recipe`, default off so
   friends don't see it; `body.recipes` shows it). It sets a `.recipe.json` chosen by hand (from Pyro Proof, or one beside an export) on the
@@ -113,7 +114,7 @@ full-resolution JPGs. Owner: Andrew (street photographer, Leica Q3 43, macOS).
   re-labels cached features; unsure sizes are never claimed in reasons); pairs (rhymes + contrasts, ranked per type, good/bad
   marks); sequence styles flow / time / mood with locked positions; fill-the-gap; leave-outs;
   versions; `choose` / `create_from_brief` / `bench` / `replacements` / `rechoose`: best-N from a pool to a
-  brief with variety, B&W via `is_mono`, theme words steer; Library → Make an essay / Add to essay…). Essays tab: light table strip / wall / spreads (page 1 alone on the right), drag, lock,
+  brief with variety, B&W via `is_mono`, theme words steer; Library → Make an essay / Add to essay…). Essays tab: table / wall / spreads (page 1 alone on the right), drag, lock,
   undo, versions. `essay_out.py`: PDF contact sheet (thumbnails, works offline) and numbered export
   (01_title.jpg: graded JPG resized, else RAW + essay look + crop via `engine.render_full`) into a
   new folder under ~/Pictures/Pyro Lab Essays; waits while a drive is offline. `essay_book.py`:
@@ -129,19 +130,18 @@ full-resolution JPGs. Owner: Andrew (street photographer, Leica Q3 43, macOS).
   heroes (≈1 in 8 strongest) get a spread alone in the book PDF (`heroes=True`); `make_book(preview=True)` = small pages from thumbnails for the Book panel's Preview. `essay.sequence` optimises
   `craft.score` for every style but time; `essay.craft_check` / `craft_fix` back /api/essays/{id}/check and /fix.
 - `filmlook/publish.py` – WordPress publishing (REST API + Application Password in the macOS Keychain; site/user
-  in LIBRARY_DIR/publish.json). Essays → Publish tab: post details saved in essays.source.publish, local
+  in LIBRARY_DIR/publish.json). Publish tab: post details saved in essays.source.publish, local
   preview, Upload as draft = web JPGs (GPS stripped) to the Media Library + a DRAFT post copying the
   site's essay layout: Gallery style `carousel` (default; Spectra Image Gallery carousel, `SPECTRA_GALLERY`, from "Fire Dragon
   Festival 2026") or `slideshow` (Spectra container 89% + Visual Portfolio fade slider, `VP_SETTINGS`, from "Bedok Jetty"). Only ever adds
   media and drafts; never edits or deletes site content, with one exception Andrew chose (21 Dec 2026):
-- Single frame (`publish.upload_single`, /api/publish/single; box `#sfBox` / `sfOpen(id)` from Library `#lbSingle` (one photo selected),
-  Grade `#gSingle`, Essays → Output → Single frame): one photo + Media Library caption onto the LIVE Single frames page (slug
+- Single frame (`publish.upload_single`, /api/publish/single; see Publish below): one photo + Media Library caption onto the LIVE Single frames page (slug
   single-frames) after a confirm. `add_to_gallery` splices one wp:image block into the wp:gallery and changes nothing else; refuses
   galleries it can't add to safely, before uploading. The old page is kept in LIBRARY_DIR/website-backups. `single_item` picks what is
-  sent = the latest work: newest full-size export, or the RAW + saved grade when that's newer / never exported (`newer`); the box shows
+  sent = the latest work: newest full-size export, or the RAW + saved grade when that's newer / never exported (`newer`); the right side shows
   the file, date, size, a warning under 1600 px, and /preview renders exactly that. Uploaded name = the graded file's name (starts with the
   number: the theme reads the date from it); `unique_name` adds -2 if ever used before (LIBRARY_DIR/website-names.json), because browsers
-  cache a photo's address for 7 days. The site has LiteSpeed Cache: `visible` False → the box says to Purge All.
+  cache a photo's address for 7 days. The site has LiteSpeed Cache: `visible` False → it says to Purge All.
   Tests only ever use tests/fake_wp.py (and a fake `security` for the Keychain in e2e), never the real site.
 - Live theme since Dec 2026: "andrewchew-folio-photobook" 1.1.0, hand-edited so stories show "caption · 1 Dec 2026" (not the time). Also: home title over the
   hero photo, square mounts on Single frames (nothing trimmed).
@@ -154,10 +154,7 @@ full-resolution JPGs. Owner: Andrew (street photographer, Leica Q3 43, macOS).
 - `filmlook/appsettings.py` – ⚙ Settings: defaults (look, export size/quality), storage (preview cache
   capped, default 4 GB, trimmed on start and as it grows; views; old DB copies), backups of your work to
   <drive>/Pyro Lab Backups (older ones in Film Look Studio Backups) (newest 10). Header: activity indicator (`/api/activity`), ? shortcuts.
-- Essays tool box: `#esPanel` is no longer a bottom panel but a box over the table (absolute in `#esLeft`, `.shut` = hidden,
-  title `#esPanelTitle`, ✕ / Esc close; tabs hidden). It opens only when called: a joint dot (fill), R / right-click (replace),
-  ⋯ → Ask the AI editor / Full photobook check (`.tall`), the side panel's AI editor button (`#ltAskAI`, `ltRenderEditor`, always
-  shown). Adding a fill photo or swapping a replacement closes it. Output lives in Finish (above). Essays are made from the Library only. Grade: undo/redo, copy/paste a grade, double-click
+- Grade: undo/redo, copy/paste a grade, double-click
   a slider to reset, list filter, Next not graded, before/after split; when a camera JPG sits beside the RAW
   (`server._camera_jpg`, `pairing.is_camera_jpg`), Hold: camera JPG (J) and Split camera JPG / grade
   (`/api/render?source=camera`: the JPG as shot, with the photo's crop).
@@ -214,6 +211,12 @@ Playwright's headless Chromium (`.playwright-browsers/`, not in git; `PLAYWRIGHT
 error. Extend it when adding a tab, panel or button that calls the server.
 
 - Cull Compare: Shift-click two frames (`CU.chosen`) then Compare; ‹ › on each side (`cmpStep`); photos are scaled by `cmpScale` so small previews can always be panned; `cuBW` button / B key toggles black & white. Cards no longer show PICK/REJECT tags (the Pick/✕ buttons show state); `cuFit` sizes columns to `max-content` once all photos are measured, and `cuLayout` uses the median aspect.
+- **Grade, new design (stage 3, Dec 2026, branch `redesign`; replaces the older Grade layout notes in this file):** `main#gradeView` = bar (`#grTop.modeBar`: Back to Library,
+  shoot, `#grSub` drawn by `grBar`, ‹ Next ›, Next not graded, Undo / redo, ⋯ `#grMore` = Back to the exported version (`grCanBack`) + Single frame… (`gradeSingle`) + strip, gold `#grExport` → `exportMenu`)
+  over `#grBody` (`#center` = `#stage`, `#zoomBar` (three `.grp`, same look as the large photo's), `#film`; `#grSide` = marks / histogram / tabs / look name + Reset all, `#gScroll` with the panes, `#gFoot`).
+  Tabs: look, adjust (tone curve buttons on top, `curveShow` opens the graph), mixer, masks, crop (clicking it starts cropping); a dot = in use (`tabDots`). Every slider but Exposure shows out of 100 (`showVal`; stored values unchanged).
+  Reset all = look, sliders, curve, mixer, masks off, crop kept, one undo step. T tags (never ticks, K gone); tick with the box or ⌘-click. Filter = `S.filmF` via `#filmBtn`. Questions use `grAsk`, menus `popMenuAt`.
+  Save look leaves masks on the photo, not in the look. Tests: `test_grade_screen`; tests set FILMLOOK_USER_LOOKS, or a saved look lands in looks/user.
 - Grade layout: photo in the centre, photo list as a filmstrip under it (`#film` inside `#center`: filter / Next not graded / Tick all in `.filmHead`; wheel scrolls sideways; `\` or ▾ Photos hides it, fls.filmHide; `thumbInView` keeps the current one centred), looks as a two-column grid in the Look tab (`#looks`; previews keep the photo's own shape, portrait too, always two columns).
 - Grade side panel = a tool strip (`#gTabs`: Look · Adjust · Tone · Masks · Crop · Export; `gradeTab`, remembered in fls.gradeTab) over panes
   (`.gpane`), with the histogram pinned on top (`#gHead`) and Undo / Redo / Copy / Paste pinned below (`#gActions`). Badges via `tabBadge`.
@@ -223,7 +226,7 @@ error. Extend it when adding a tab, panel or button that calls the server.
   `masks._shape_alpha` and the page's `shapeAlpha`, keep them identical). They use the same four sliders as the automatic masks
   (`recipes._mask_entry` validates; `masks.alphas` renders previews, tiles and export strips). Painting UI: `PT` / `PB`, `paintSync`, `#paintCv`
   over `#big`; [ ] size, X erase, Esc done. Paste grade / copy to ticked drop brush masks (they only fit their own photo).
-- Getting started (`#guideBox`, `guideOpen` / `guideClose`, z 26): the workflow in six steps (Import → Library → Cull → Grade → Essays → Finish), each with
+- Getting started (`#guideBox`, `guideOpen` / `guideClose`, z 26): the workflow in six steps (Import → Library → Cull → Grade → Essays → Publish), each with
   Take me there (`setTab`). Opens once on the first open (localStorage fls.guideSeen), then from ? → Getting started (`#keysGuide`), Help › Getting Started
   (Swift `gettingStarted` → `window.guideOpen()`) and ⌘K. Keys are swallowed while it's open (window capture). No Claude features in it (Andrew's choice:
   keep it simple for friends). An empty Library (no folders, `L.noRoots`) shows links to Import / ⚙ Settings → Add folder / the guide. e2e tests set
@@ -251,8 +254,7 @@ error. Extend it when adding a tab, panel or button that calls the server.
   Tags list = filter (several = all of them; Untagged; Edit → ✎ rename/merge, ✕ remove). Typing a tag in search = exactly the photos with it
   (`tags.find_in`; extra words only order them, all count as clear matches). Cull: T tags the frame, Shift+T the whole group. A tag filter flows
   into Make an essay / Publish via the view (`_view_ids`). Grade: 🏷 button in the zoom bar (`#gTag`, shows the photo's tags) or K
-  (T is tick there); this photo, or all ticked when it's ticked (`gradeTag`, names → ids via /api/photo_id). Essays sidebar "From a tag"
-  (`esTagsDraw`): Make an essay from it (= Library filtered to the tag + Make an essay, `esTagToLib`), Add all to the open essay, Show in Library. Sidecar XMP/ON1 keywords are NOT imported (only 4 in his library).
+  (T is tick there); this photo, or all ticked when it's ticked (`gradeTag`, names → ids via /api/photo_id). Sidecar XMP/ON1 keywords are NOT imported (only 4 in his library).
 - Import tab (first tab; `library/importer.py`, `/api/import/*`, page `IM` / `imOpen` / `imPlan` / `imDraw`): cards = any /Volumes/* with DCIM
   (polled every 3 s on the tab; elsewhere every 8 s lights the tab + one notice). `plan()` reads the card with exiftool (DateTimeOriginal +
   SubSec, else CreationDate; videos never CreateDate (UTC) → the card's file time), groups RAW+JPG by folder+stem, sorts by time, names from
@@ -270,7 +272,30 @@ error. Extend it when adding a tab, panel or button that calls the server.
   V = black & white preview (Library viewer `lbBW`, Cull `cuBW`, Grade `gradeBW`), Z zoom, ? shortcuts. ⌘K = go anywhere (`goOpen`: tabs, commands, Library views, shoots from `#lbWhere`, essays, culls).
 - Essays → Arrange → Pairs: Side by side (`esSideBySide`, returns false when nothing could move; says so when they already face) switches to Spreads and outlines the two pages (`esFlash(ids, view)`; the outline lives in `ES.flash` and `esFlashMarks` re-applies it after every `esRender`, because `esTransitions` redraws when the spread notes arrive). Clicking a pair's photos outlines them in the current view.
 - Brief "Let the app decide" (`#brAuto` in Make an essay, `#ebAuto` in the essay's Brief; brief `auto: true`): `essay.choose` keeps adding the best next photo while its gain (`_score` − only the part of the likeness penalty above 0.5) is ≥ AUTO_BAR 0, at least AUTO_MIN 8 and at most AUTO_MAX 20 (locked count). The note says why it stopped; the saved brief keeps auto + the count chosen. Tuned on his essays (Dec 2026): 13 / 11 / 11 vs his 15 / 12 / 13; Fire Dragon (90-photo pool) hits 20.
-- Essays light table (Dec 2026, Stage 1 of the redesign; mock-ups in "../essay mock-ups/"): Strip / Wall show the essay as prints
+- **Publish tab (stage 5, Dec 2026, branch `redesign`; replaced the Finish window and the single-frame box):** `#pubView`, state `PV`
+  (never ES: an essay can be open in Essays and another here). List `#pvNav`, cards `#pvMain` (`pvDraw`, `pvCard`, `pvRow`), details of the chosen
+  item `#pvSide` (`pvSide`; `PV.kind` = web | export | book | contact). What waits is stored, not sent: `essays.source.publish_ready`
+  (time = sent here, False = taken off, missing = never / went on as a draft; `publish.set_ready`) and table `publish_frames` (caption, alt,
+  position, strip_gps, `live_at` + `media_id` once on the page). Routes /api/publish/queue, /frames, /live. `pvLive` asks the website
+  (reads only: `post_states`, `frames_on_page`) which drafts are published and which frames are still on the page, so nothing is called live
+  or waiting on a guess; unanswered = "Sent to your website earlier". Ways in: Essays `#esExport` (`pvShowEssay`), Library `#lbPublish` /
+  `#lbSingle` (several photos), large photo, Grade ⋯, Essays right-click, `#pvAdd` (Library with a bar, `L.addTo = {frames: true}`): `pvShowFrames`.
+  A gold button only ever makes a draft or a file; red `button.live` = public at once, asked with `grAsk({live: true})` (Return never says yes).
+  Uploading an essay again makes ANOTHER draft (there is no update in place; the button and question say so). Details save as you type;
+  `PV.flush()` saves what is pending before anything replaces the panel. Jobs: `PV.jobs["web:12"]` etc. (`pvJob`, `pvJobTick`).
+- **Essays, new design (stage 4, Dec 2026, branch `redesign`; wins over the older Essays notes below where they differ):** bar `#esTop.modeBar`
+  (name = menu `#esMenu` with rename, delete, list; views; undo/redo; Add photos…; Notes; Play; ⋯ via `popMenuAt`; Send to Publish `#esExport`). `ES.view` = table | wall | spreads.
+  Table: `#ltTable` (piles) over the essay as a row (`#esBoard`, height by dragging `#ltGrip`, fls.ltRow). Wall / Spreads: the essay fills the window, the table is a
+  drawer below (`LT.drawer`, `#ltChips` pick the pile). `#ltSize` sizes the main thing in each view (fls.ltSize.<view>).
+  Piles = `ES.piles` [{name, ids}] in essays.source.piles, saved with /order, part of undo; -1 = Unsorted; a print keeps its pile while it is in the essay.
+  `[data-pile]` = drop targets. Table multi-select = `LT.multi`; dragging one of them takes all. Photos taken out always stay on the table
+  (`essay.put_on_table` → source.extra); `essay.essay_pool` = source + extra + piles.
+  Links between photos: `LINKS` / `ltLink` (● strong ○ fine ▲ abrupt ◆ almost the same), click = Fill the gap. Spreads: `ltSpreads` keeps the book's page order;
+  a pair that opens the essay leaves page 1 blank (no spread is drawn for it). While dragging there the pages stay put, only the mark moves (`ltSpreadMark`).
+  Notes: `#esInsp` (`esNotesShow(on, auto)`; auto = opened for one job, closes with it) holds `#esNotes`, or `#esPanel` (`esPanel(which)`: check, ai, pairs, fill, replace).
+  Add photos… = `L.addTo` + `#lbAddBar` in the Library → POST /add where:"table". Keys: C pair, T tag, Return title, L, R, G, Space, ← →, Delete.
+  Dropped: Strip view, bench panel, "From a tag" sidebar. Questions use `grAsk` (now at body level). Tests: `test_essays_screen`; every browser test has its own library.
+- Essays light table (older notes; Dec 2026, Stage 1 of the redesign; mock-ups in "../essay mock-ups/"): Strip / Wall show the essay as prints
   (`ltRender`, `.ltPrint`, `#esBoard` inside `#esZone`) with joints between them (gold strong rhyme, grey ok, orange abrupt, red
   near-duplicate; click = Fill the gap there; hover title names the kind) and the rhythm bar `#ltRibbon` (key `#ltKey` also explains the joint dots and the
   orange corner dot `.fl` = weaker frame: AI said cut or z < −1.2, its title says which) (height = shot size, colour = accent, fill lightness +
@@ -291,17 +316,13 @@ error. Extend it when adding a tab, panel or button that calls the server.
   → bad (`ltMarkPairs`; undo/redo forget instead). Table tags "📎 pairs with N" (`ltPairIdeas` from `/table` `pairs` =
   `essay.rank_pairs` over the pool, per_photo 3) and "fits N → N+1". Book PDF: a pair's first photo goes on an even (left)
   page, a blank page before it if needed (heroes skip pairs); Spreads view does the same. Slideshow: a pair = one slide
-  (`/slide/{a}?pair={b}` → `essay_out.pair_slide`). Right-click menu `#ltMenu` (`ltMenu`): Title (Return/T), neighbours
-  (Space), replacement (R), pair/unclip (P), lock (L), Open in Grade (G, `ltGrade`), back to the table (⌫). The website
+  (`/slide/{a}?pair={b}` → `essay_out.pair_slide`). Right-click menu `#ltMenu` (`ltMenu`): Title (Return), neighbours
+  (Space), replacement (R), pair/unclip (C), lock (L), Open in Grade (G, `ltGrade`), back to the table (⌫). The website
   story doesn't know about pairs (the theme lays out its own rows; changing that means editing the live theme: ask first).
-  Finish (Stage 3): the top bar's Finish… (`#esExport`) opens `#fnSheet` (`fnOpen` / `fnClose`, z 900, under `#sfBox`):
-  ready-check `fnReady` (frames, pairs, untitled → title them, graded again since export → Grade, offline drives, ungraded
-  count, look → change) and cards `FN_CARDS` (export, book, contact, publish + single as `.pubOnly`). `esPanel(kind)` for the
-  output kinds draws the old Output panels into `#fnBody` (ES.panel = kind, so the job pollers still work; closing puts
-  ES.panel back to the last Arrange panel). ⋯ (`#esMoreMenu`) → `#esSet` (`esSetOpen`:
+  ⋯ (`#esMoreMenu`) → `#esSet` (`esSetOpen`:
   look + versions, arrange style, brief; moved out of `#esInsp`, same ids); `esPanel("brief")` opens it. Esc closes either;
   `setTab` closes them; light-table keys are off while they're open.
-- Essays: right-hand panel `#esInsp` (title, count, then the guide); look `#esInLook` → PATCH look, versions, arrange style and brief (`esBriefPanel` in `#esInBrief`) live in ⋯ → `#esSet`.
+
 - Drawn masks follow crop changes: brush masks carry `geom` (the crop they were painted under; `recipes._mask_entry` keeps it) and `masks._brush_remapped` traces each pixel
   through `geometry.frame_to_source` / `source_to_frame`; `/api/brush/{id}.png?name=&g=` shows it on the current crop. Gradients are moved on crop save (`refitMasks` → `/api/masks/refit` → `masks.refit`).
 - Cull frames per page (`cuPage` / `cuSlots`, never more than two rows: `CU_ROWS`, Review picks too): a group that fits at a readable size (long side ≥ 360 px,

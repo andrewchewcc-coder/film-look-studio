@@ -17,7 +17,7 @@ from PIL import Image, ImageCms, ImageDraw, ImageFont
 from . import APP_NAME, __version__
 from . import detail, geometry, lut, pipeline, raw
 
-CACHE_DIR = Path.home() / ".cache" / "filmlook"
+CACHE_DIR = Path(os.environ.get("FILMLOOK_CACHE") or Path.home() / ".cache" / "filmlook")
 PREVIEW_EDGE = 1600
 DETAIL_EDGE = 3600       # larger cached decode, used when a tight crop needs more pixels
 STRIP_ROWS = 256
@@ -333,6 +333,8 @@ def copy_metadata(src, dst):
 def export(src, recipe, out_dir=None, quality=95, look_name=None, progress=None, geom=None, grade=None):
     """Render the full-resolution photo (RAW or JPG) with its crop/straighten edit in strips and
     write a JPEG (plus a recipe sidecar recording the look and the edit)."""
+    from . import trial
+    trial.guard()
     src = Path(src)
     look_name = look_name or recipe.get("name", "graded")
     out = render_full(src, recipe, geom=geom, progress=progress)

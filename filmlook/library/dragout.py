@@ -49,6 +49,8 @@ def source(con, photo_id):
 
 def make(src, graded, stem):
     """Write (or reuse) the copy and return its path."""
+    from .. import trial
+    trial.guard()
     from .. import edits, engine
     from . import essay_out
     DIR.mkdir(parents=True, exist_ok=True)

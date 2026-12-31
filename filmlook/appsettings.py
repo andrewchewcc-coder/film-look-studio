@@ -131,6 +131,8 @@ def remove_old_backups():
 
 def backup(con, mount):
     """Copy your work to <mount>/Pyro Lab Backups/<date time>/ and keep the last 10."""
+    from . import trial
+    trial.guard()
     root = Path(mount) / BACKUP_FOLDER
     dst = root / datetime.now().strftime("%Y-%m-%d %H%M")
     dst.mkdir(parents=True, exist_ok=False)

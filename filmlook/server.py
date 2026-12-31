@@ -8,18 +8,26 @@ import webbrowser
 from pathlib import Path, PurePath
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from PIL import Image, ImageOps
 from pydantic import BaseModel
 
 from . import APP_NAME, __version__
-from . import appsettings, edits, engine, geometry, lut, pipeline, raw, recipes, reference
+from . import appsettings, edits, engine, geometry, lut, pipeline, raw, recipes, reference, trial
 
 STATIC = Path(__file__).parent / "static"
 app = FastAPI(title=APP_NAME, version=__version__)
 state = {"folder": None, "collection": None}   # collection: {"label", "paths"} (e.g. cull picks)
 jobs = {}
 _thumbs = {}
+
+
+@app.middleware("http")
+async def _trial_door(request: Request, call_next):
+    """The trial version refuses everything that would write outside its own library copy (trial.py)."""
+    if trial.blocked(request.method, request.url.path):
+        return JSONResponse({"detail": trial.MESSAGE}, status_code=403)
+    return await call_next(request)
 
 
 def _photos():
@@ -626,7 +634,7 @@ def library_state():
     lib = _lib()
     c = lib.con()
     return {"roots": scan.list_roots(c), "summary": scan.summary(c), "facets": search.facets(c),
-            "job": lib.job}
+            "job": lib.job, "last_scan": scan.last_scan(c)}
 
 
 class RootIn(BaseModel):
@@ -1095,9 +1103,9 @@ def browse_forget_deleted(folder_id: int):
 
 
 @app.get("/api/browse/deleted_count")
-def browse_deleted_count():
+def browse_deleted_count(folder_id: int = 0):
     from .library import browse
-    return {"count": browse.deleted_count(_lib().con())}
+    return browse.deleted_info(_lib().con(), folder_id or None)
 
 
 @app.on_event("startup")
@@ -1117,7 +1125,7 @@ def _trim_cache_on_start():
 @app.get("/api/settings")
 def settings_get():
     from . import appsettings
-    return {**appsettings.load(), "app_name": APP_NAME, "version": __version__}
+    return {**appsettings.load(), "app_name": APP_NAME, "version": __version__, "trial": trial.ON}
 
 
 class SettingsIn(BaseModel):
@@ -1413,7 +1421,10 @@ def essay_upload(eid: int):
 
     def work():
         try:
-            job["result"] = publish.upload_essay(_lib().con(), eid, job=job, cancelled=lambda: job["cancel"])
+            con = _lib().con()
+            job["result"] = publish.upload_essay(con, eid, job=job, cancelled=lambda: job["cancel"])
+            if job["result"]:
+                publish.set_ready(con, eid, None)            # sent: from now on its draft decides where it's listed
         except Exception as e:
             job["error"] = str(e)
             if job["uploaded"]:
@@ -1479,8 +1490,11 @@ def publish_single(body: SingleIn):
 
     def work():
         try:
-            job["result"] = publish.upload_single(_lib().con(), body.photo_id, body.caption, body.alt, body.position,
+            con = _lib().con()
+            job["result"] = publish.upload_single(con, body.photo_id, body.caption, body.alt, body.position,
                                                   body.size, body.strip_gps, job=job, cancelled=lambda: job["cancel"])
+            if job["result"]:
+                publish.frame_live(con, body.photo_id, body.caption, job["result"]["link"], job["result"]["media_id"])
         except Exception as e:
             job["error"] = str(e)
             if job["changed"]:
@@ -1518,7 +1532,75 @@ def publish_from_photos(body: PublishPhotosIn):
     except ValueError as e:
         raise HTTPException(400, str(e))
     es.set_order(c, eid, ids)                  # shooting order, as in the shoot
+    from . import publish
+    publish.set_ready(c, eid, True)
     return {"id": eid, "count": len(ids)}
+
+
+# The Publish tab: what is waiting. Only a list in this library; nothing here talks to the website except /live, which reads.
+
+@app.get("/api/publish/queue")
+def publish_queue():
+    from . import publish
+    return publish.queue(_lib().con())
+
+
+class ReadyIn(BaseModel):
+    on: bool = True
+
+
+@app.post("/api/publish/queue/{eid}")
+def publish_ready(eid: int, body: ReadyIn):
+    """Put an essay in Publish, or take it off the list (its draft on the website, if any, stays)."""
+    from . import publish
+    _essay_row(eid)
+    publish.set_ready(_lib().con(), eid, body.on)
+    return {"ok": True}
+
+
+class FramesIn(BaseModel):
+    photo_ids: list[int]
+    captions: dict[int, str] = {}
+
+
+@app.post("/api/publish/frames")
+def publish_frames_add(body: FramesIn):
+    from . import publish
+    return {"added": publish.add_frames(_lib().con(), body.photo_ids, body.captions)}
+
+
+class FrameIn(BaseModel):
+    caption: str | None = None
+    alt: str | None = None
+    position: str | None = None
+    strip_gps: bool | None = None
+
+
+@app.post("/api/publish/frames/{pid}")
+def publish_frame_save(pid: int, body: FrameIn):
+    from . import publish
+    if body.position not in (None, "start", "end"):
+        raise HTTPException(400, "Unknown position.")
+    publish.save_frame(_lib().con(), pid, **body.model_dump(exclude_none=True))
+    return {"ok": True}
+
+
+@app.delete("/api/publish/frames/{pid}")
+def publish_frame_remove(pid: int):
+    """Off the list. A photo already on the website stays there."""
+    from . import publish
+    publish.remove_frame(_lib().con(), pid)
+    return {"ok": True}
+
+
+@app.get("/api/publish/live")
+def publish_live():
+    """What is really on the website now (reading only): the posts made from essays here, and the single frames."""
+    from . import publish
+    try:
+        return {"essays": publish.post_states(_lib().con()), "frames": publish.frames_on_page(_lib().con())}
+    except publish.WPError as e:
+        raise HTTPException(400, str(e))
 
 
 @app.post("/api/publish/forget")
@@ -1607,19 +1689,35 @@ def cull_state():
     cull = _cull()
     sessions = []
     # newest activity first (a cull you resumed and finished today comes first, however old it is)
-    for r in c.execute("""SELECT s.id, s.label, s.created_at, s.finished_at,
+    for r in c.execute("""SELECT s.id, s.label, s.scope, s.created_at, s.finished_at,
                                  MAX(COALESCE((SELECT MAX(at) FROM cull_log l WHERE l.session_id = s.id), ''),
                                      COALESCE(s.finished_at, ''), s.created_at) AS last
                           FROM cull_sessions s ORDER BY last DESC, s.id DESC LIMIT 12"""):
         g = c.execute("SELECT COUNT(*), COALESCE(SUM(done), 0) FROM cull_groups WHERE session_id=?", (r["id"],)).fetchone()
         rate, n = cull.session_agreement(c, r["id"])
-        sessions.append({"id": r["id"], "label": r["label"], "created": r["created_at"], "finished": r["finished_at"], "last": r["last"],
+        sc = json.loads(r["scope"] or "{}")
+        sessions.append({"id": r["id"], "shoots": sc.get("folder_ids") or ([sc["folder_id"]] if sc.get("folder_id") else []),
+                         "label": r["label"], "created": r["created_at"], "finished": r["finished_at"], "last": r["last"],
                          "groups": g[0], "done": g[1], "agreement": rate, "agreement_groups": n})
     shoots = [{"id": r[0], "name": PurePath(r[1]).name, "photos": r[2]} for r in c.execute(
         """SELECT fo.id, fo.rel_path, COUNT(p.id) FROM folders fo JOIN photos p ON p.folder_id = fo.id
            GROUP BY fo.id ORDER BY fo.rel_path DESC""")]
     new = len(cull.scope_photo_ids(c, {"new": True}))
     return {"sessions": sessions, "shoots": shoots, "new_since_last": new, "learning": cull.learning_info(c)}
+
+
+@app.get("/api/cull/open")
+def cull_open():
+    """For the Library's side: part-way culls that aren't one shoot's (a date range, new photos), and how many
+    photos are new since the last cull."""
+    c, cull = _lib().con(), _cull()
+    out = []
+    for r in c.execute("SELECT id, label, scope FROM cull_sessions WHERE finished_at IS NULL ORDER BY id DESC"):
+        if cull._is_shoot_cull(json.loads(r["scope"] or "{}")):
+            continue
+        g = c.execute("SELECT COUNT(*), COALESCE(SUM(done), 0) FROM cull_groups WHERE session_id=?", (r["id"],)).fetchone()
+        out.append({"id": r["id"], "label": r["label"], "groups": g[0], "done": g[1]})
+    return {"open": out, "new": len(cull.scope_photo_ids(c, {"new": True, "categories": []}))}
 
 
 @app.get("/api/cull/for_shoot/{folder_id}")
@@ -1709,7 +1807,7 @@ def cull_session(sid: int):
     groups = [g for g in groups if g["ids"]]
     first_open = next((k for k, g in enumerate(groups) if not g["done"]), 0)
     _warm_views([i for g in groups[first_open:] + groups[:first_open] for i in g["ids"]])
-    return {"id": sid, "label": s["label"], "finished": s["finished_at"], "groups": groups, "frames": frames}
+    return {"id": sid, "label": s["label"], "scope": json.loads(s["scope"] or "{}"), "finished": s["finished_at"], "groups": groups, "frames": frames}
 
 
 class MarkIn(BaseModel):
@@ -1816,26 +1914,30 @@ def cull_finish(body: FinishIn):
 VIEW_EDGE = 1400
 
 
-def _view_file(photo_id):
+LARGE_EDGE = 2600                          # one frame filling the window (Cull, the large photo page)
+
+
+def _view_file(photo_id, large=False):
     """Disk cache (internal disk) for large cull views; named after the source file version."""
     from .library import LIBRARY_DIR
     r = _lib().con().execute("""SELECT f.quick_hash FROM photos p JOIN files f ON f.id = p.primary_file_id
                                 WHERE p.id = ?""", (photo_id,)).fetchone()
     d = LIBRARY_DIR / "views"
     d.mkdir(parents=True, exist_ok=True)
-    return d / f"{photo_id}_{(r[0] if r else 'x')[:8]}.jpg"
+    return d / f"{photo_id}_{(r[0] if r else 'x')[:8]}{'_l' if large else ''}.jpg"
 
 
-def _make_view(photo_id):
+def _make_view(photo_id, large=False):
     from .library import scene
-    dst = _view_file(photo_id)
+    dst = _view_file(photo_id, large)
     if dst.exists():
         return dst
     path, kind, _ = _photo_file(photo_id)
     if path is None:
         return None
     im = scene.upright_preview(path, kind)
-    im.thumbnail((VIEW_EDGE, VIEW_EDGE), Image.LANCZOS)
+    edge = LARGE_EDGE if large else VIEW_EDGE
+    im.thumbnail((edge, edge), Image.LANCZOS)
     tmp = dst.with_name(f"{dst.stem}.{uuid.uuid4().hex[:6]}.tmp")   # unique: the background warm-up
     tmp.write_bytes(engine.jpeg_bytes(im, 85))                       # may be making the same view
     tmp.replace(dst)
@@ -1859,11 +1961,12 @@ def _warm_views(ids):
 
 
 @app.get("/api/cull/view/{photo_id}")
-def cull_view(photo_id: int):
-    """A large view of the frame from the camera's preview (thumbnail if the drive is offline)."""
-    dst = _view_file(photo_id)
+def cull_view(photo_id: int, large: int = 0):
+    """A large view of the frame from the camera's preview (thumbnail if the drive is offline).
+    large=1: sharper, for one frame that fills the window."""
+    dst = _view_file(photo_id, bool(large))
     if not dst.exists():
-        dst = _make_view(photo_id)
+        dst = _make_view(photo_id, bool(large))
     if dst is None:
         return library_thumb(photo_id)
     return FileResponse(dst, media_type="image/jpeg", headers=_RECHECK)
@@ -2119,8 +2222,8 @@ def essay_get(eid: int):
     src = json.loads(e["source"] or "{}")
     brief = src.get("brief") or {"count": e["target"] or len(photos), "theme": "", "colour": "mix", "per_shoot": None}
     return {"id": eid, "name": e["name"], "target": e["target"], "look": e["look"],
-            "source": {k: v for k, v in src.items() if k not in ("ids", "reasons")}, "brief": brief,
-            "pool": len(src.get("ids") or []), "photos": photos, "versions": versions}
+            "source": {k: v for k, v in src.items() if k not in ("ids", "reasons", "extra", "piles")}, "brief": brief,
+            "piles": src.get("piles") or [], "pool": 0 if src.get("type") == "search" else len(es.essay_pool(c, src)), "photos": photos, "versions": versions}
 
 
 @app.get("/api/essays/{eid}/table")
@@ -2180,20 +2283,28 @@ class OrderIn(BaseModel):
     locked: dict[str, bool] = {}
     titles: dict[str, str] = {}
     paired: dict[str, bool] | None = None
+    piles: list[dict] | None = None         # how the table is sorted; left alone when missing
 
 
 @app.post("/api/essays/{eid}/order")
 def essay_order(eid: int, body: OrderIn):
     _essay_row(eid)
-    _essay().set_order(_lib().con(), eid, body.order, locked={int(k): v for k, v in body.locked.items()},
-                       titles={int(k): v for k, v in body.titles.items()},
-                       paired=None if body.paired is None else {int(k): v for k, v in body.paired.items()})
+    c, es = _lib().con(), _essay()
+    out = {i["photo_id"] for i in es.items(c, eid)} - set(body.order)
+    if body.piles is not None:
+        es.set_piles(c, eid, body.piles)
+    es.set_order(c, eid, body.order, locked={int(k): v for k, v in body.locked.items()},
+                 titles={int(k): v for k, v in body.titles.items()},
+                 paired=None if body.paired is None else {int(k): v for k, v in body.paired.items()})
+    if out:                                 # taken out of the essay: always back on the table, wherever it came from
+        es.put_on_table(c, eid, out, quick=True)
     return {"ok": True}
 
 
 class AddIn(BaseModel):
     photo_ids: list[int] = []
     source: dict | None = None
+    where: str = "essay"                    # "table": to choose from, not in the essay yet
 
 
 @app.post("/api/essays/{eid}/add")
@@ -2206,6 +2317,8 @@ def essay_add(eid: int, body: AddIn):
             ids += es.source_photo_ids(c, body.source)
         except ValueError as e:
             raise HTTPException(400, str(e))
+    if body.where == "table":
+        return {"added": es.put_on_table(c, eid, ids)}
     before = len(es.items(c, eid))
     es.add(c, eid, ids)
     src = json.loads(c.execute("SELECT source FROM essays WHERE id=?", (eid,)).fetchone()[0] or "{}")

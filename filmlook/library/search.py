@@ -130,7 +130,7 @@ def _shape(r, mounts, score=None):
             "path": f"{mount}/{r['rel_path']}" if mount else None,
             "score": None if score is None else round(float(score), 4),
             "mark": r["mark"], "my_rating": r["my_rating"], "edited": bool(r["grade_id"]),
-            "stale": bool(r["stale"]),
+            "stale": bool(r["stale"]), "w": r["width"], "h": r["height"],
             "gv": int(r["exported_at"] or 0)}      # newest export: part of the graded picture's address
 
 
