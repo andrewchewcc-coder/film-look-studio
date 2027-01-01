@@ -246,6 +246,9 @@ def search(con, text="", limit=200, offset=0, order="newest", like=(), unlike=()
         if u["month"]:
             filters["month"] = u["month"]
     where, args = _filters(filters)
+    if filters.get("deleted"):                # the file is gone, from a drive that is plugged in
+        where += (" AND " if where else " WHERE ") + f"f.missing = 1 AND f.drive_id IN ({','.join('?' * len(mounts))})"
+        args += list(mounts)
     rows = con.execute(SELECT + where, args).fetchall()
     like, unlike = [int(i) for i in like], [int(i) for i in unlike]
     steer = bool(like)

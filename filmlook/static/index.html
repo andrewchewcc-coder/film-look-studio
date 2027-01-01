@@ -742,7 +742,11 @@ body:not(.recipes) .recipeOnly { display: none !important; }
   #lbTree .kids .row { padding-left: 26px; }
   #libTools { border-top: 1px solid var(--line); padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; text-align: center; flex: none; }
   #libTools .bar { margin: 2px 0; } #libTools .small:empty { display: none; }
-  #libMain { flex: 1; overflow-y: auto; padding: 14px 20px 30px; min-width: 0; position: relative; }
+  #libMid { flex: 1; min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }   /* the photos, with their title and messages over them */
+  #libMain { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 20px 30px; min-width: 0; position: relative; }
+  #lbSub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
+  @container (max-width: 1040px) {   /* not enough room for one line: always two, so the photos don't move when you select */
+    #libHead { flex-wrap: wrap; justify-content: flex-end; row-gap: 3px; } #libHead #lbSub { flex: 1 1 0; } #libHead .grow { flex: 0 0 100%; height: 0; } }
   #lbTools { position: sticky; top: -14px; z-index: 3; background: var(--bg); display: flex; align-items: center; gap: 8px; padding: 10px 0 8px; }
   #lbTools label { white-space: nowrap; } #lbTools #lbSize { width: 110px; } #lbCount { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   #lbViewBtn { display: inline-flex; align-items: center; gap: 6px; }
@@ -751,7 +755,7 @@ body:not(.recipes) .recipeOnly { display: none !important; }
   #lbViewPop > label:first-child { font-size: 12px; color: var(--muted); } #lbViewPop select { width: 100%; height: 32px; margin: 4px 0 4px; background: var(--field); border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 0 8px; font: inherit; font-size: 13px; }
   #lbViewPop .chk { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 13px; }
   #lbChips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 8px; } #lbChips button { padding: 2px 10px; font-size: 12px; border-radius: 14px; min-height: 28px; }
-  #lbGone { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--raised); border: 1px solid var(--hoverline); border-radius: 8px; padding: 10px 14px; font-size: 13px; line-height: 1.5; margin-bottom: 12px; } #lbGone span { flex: 1 1 300px; }
+  #lbViews button[data-m=gone] i { background: var(--btnline); color: var(--text); font-weight: 600; border-radius: 9px; padding: 0 7px; line-height: 18px; }
   #lbNew { margin: 0 0 12px !important; }
   .dayHead button { margin-left: auto; min-height: 28px; font-weight: 400; } .dayHead { align-items: center !important; }
   #grid.shoots { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
@@ -953,23 +957,10 @@ body:not(.recipes) .recipeOnly { display: none !important; }
   <div id="imDone" hidden></div>
 </div></section>
 <section id="libView" hidden>
-  <div id="libHead" class="modeBar">
-    <div id="lbTitle">All photos</div><div id="lbSub" class="small"></div>
-    <span class="grow"></span>
-    <button class="undoBtn" title="Undo your last pick, reject or stars (⌘Z)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Undo</button>
-    <button id="lbCull" hidden title="Go through these photos with the app's help: similar frames grouped, a suggested pick for each">Cull this shoot</button>
-    <button id="lbEssay" title="Make a photo essay, zine or book from these photos: the app chooses the best ones to your brief">Make an essay…</button>
-    <span class="hdrLine" aria-hidden="true"></span>
-    <button id="lbAll" title="Select every photo shown (⌘A)">Select all</button>
-    <button id="lbClear" hidden title="Clear the selection (Esc)">Clear selection</button>
-    <button id="lbFinder2" class="primary" hidden title="Open Finder with these files selected, to delete them there">Show in Finder</button>
-    <button id="lbGrade" class="primary" hidden title="Open these photos in Grade">Grade picks</button>
-  </div>
-  <div id="lbAddBar" role="status" hidden></div>
   <div id="libRow">
   <aside id="libSide" aria-label="Views, filters and shoots">
     <div id="lbViews"><div class="lbl">Views</div></div>
-    <select id="lbMode" hidden aria-hidden="true"><option value="">All photos</option><option value="picks">All picks</option><option value="rejects">Rejected</option><option value="notculled">Not culled yet</option><option value="second">Worth a second look</option><option value="this_day">On this day</option><option value="recent">Recently graded</option></select>
+    <select id="lbMode" hidden aria-hidden="true"><option value="">All photos</option><option value="picks">All picks</option><option value="rejects">Rejected</option><option value="notculled">Not culled yet</option><option value="second">Worth a second look</option><option value="this_day">On this day</option><option value="recent">Recently graded</option><option value="gone">Deleted from drive</option></select>
     <div id="lbFolds"><button id="foldFilter" aria-expanded="false" aria-controls="lbFilter">Filter<span id="fCount"></span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><button id="foldTags" aria-expanded="false" aria-controls="lbTagBox">Tags<span id="tgCount"></span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>
     <div id="lbFilter" class="fold" hidden>
       <label>Dates</label>
@@ -994,9 +985,22 @@ body:not(.recipes) .recipeOnly { display: none !important; }
       <button id="showFolders" class="linkish">Library folders…</button>
     </div>
   </aside>
+  <div id="libMid">
+  <div id="libHead" class="modeBar">
+    <div id="lbTitle">All photos</div><div id="lbSub" class="small"></div>
+    <span class="grow"></span>
+    <button class="undoBtn" title="Undo your last pick, reject or stars (⌘Z)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Undo</button>
+    <button id="lbCull" hidden title="Go through these photos with the app's help: similar frames grouped, a suggested pick for each">Cull this shoot</button>
+    <button id="lbEssay" title="Make a photo essay, zine or book from these photos: the app chooses the best ones to your brief">Make an essay…</button>
+    <span class="hdrLine" aria-hidden="true"></span>
+    <button id="lbAll" title="Select every photo shown (⌘A)">Select all</button>
+    <button id="lbClear" hidden title="Clear the selection (Esc)">Clear selection</button>
+    <button id="lbFinder2" class="primary" hidden title="Open Finder with these files selected, to delete them there">Show in Finder</button>
+    <button id="lbGrade" class="primary" hidden title="Open these photos in Grade">Grade picks</button>
+  </div>
+  <div id="lbAddBar" role="status" hidden></div>
   <div id="libMain">
     <div id="lbNew" hidden></div>
-    <div id="lbGone" role="status" hidden></div>
     <div id="lbSearchRow"><input type="search" id="libq" aria-label="Search your photos" placeholder="Search your photos: rain at night, red umbrella, Chinatown, 24-03-21-10-42-22…" spellcheck="false" title="Search (⌘F)">
       <div id="lbSteer" hidden></div></div>
     <div id="lbTools">
@@ -1016,6 +1020,7 @@ body:not(.recipes) .recipeOnly { display: none !important; }
     <div id="grid" class="grid"></div>
     <button id="more" hidden>Show more</button>
     <div id="libEmpty" hidden></div>
+  </div>
   </div>
   <aside id="libRight" class="side" aria-label="Selected photos">
     <div id="lrTop"></div>
@@ -2590,8 +2595,9 @@ function lbWhereFill() {
   lbTreeDraw();
 }
 // The left side. Views are ways into the whole Library; below them the shoots you're likely to want, then every shoot by year.
-const LB_VIEWS = [["", "All photos"], ["picks", "All picks"], ["rejects", "Rejected"], ["notculled", "Not culled yet"], ["second", "Worth a second look"], ["this_day", "On this day"], ["recent", "Recently graded"]];
-function lbView(mode) {                       // a View always starts from the whole Library
+const LB_VIEWS = [["", "All photos"], ["picks", "All picks"], ["rejects", "Rejected"], ["gone", "Deleted from drive"], ["notculled", "Not culled yet"], ["second", "Worth a second look"], ["this_day", "On this day"], ["recent", "Recently graded"]];
+function lbView(mode, half = false) {         // a View always starts from the whole Library; half: only the culls left part-way
+  L.half = half;
   $("lbMode").value = mode; $("lbWhere").value = "";
   $("lbMode").dispatchEvent(new Event("change")); $("libMain").scrollTop = 0;
 }
@@ -2599,6 +2605,7 @@ function lbGo(where) {                        // a shoot or a year: leaves the V
   $("lbMode").value = ""; $("lbWhere").value = where;
   $("lbWhere").dispatchEvent(new Event("change")); $("libMain").scrollTop = 0;
 }
+const lbHalf = (x) => !!x.cull && !x.cull.finished;
 const lbToCull = (x) => x.photos > 0 && !(x.cull ? x.cull.finished : x.graded);     // no finished cull, and nothing graded yet
 function lbCullText(x) {
   const c = x.cull;
@@ -2608,9 +2615,9 @@ function lbCullText(x) {
 }
 function lbViewsDraw() {
   const mode = $("lbMode").value, plain = !mode && !$("lbWhere").value, s = L.sum || {}, n = L.shoots.filter(lbToCull).length;
-  const count = { "": s.photos, picks: s.picks, rejects: s.rejects, notculled: n ? `${n.toLocaleString()} shoot${n === 1 ? "" : "s"}` : "" };
-  $("lbViews").innerHTML = `<div class="lbl">Views</div>` + LB_VIEWS.map(([m, name]) =>
-    `<button data-m="${m}" class="${m ? (mode === m ? "on" : "") : plain ? "on" : ""}">${name}<i>${count[m] ? count[m].toLocaleString() : ""}</i></button>`).join("");
+  const count = { gone: L.goneN, "": s.photos, picks: s.picks, rejects: s.rejects, notculled: n ? `${n.toLocaleString()} shoot${n === 1 ? "" : "s"}` : "" };
+  $("lbViews").innerHTML = `<div class="lbl">Views</div>` + LB_VIEWS.filter(([m]) => m !== "gone" || L.goneN || mode === "gone").map(([m, name]) =>
+    `<button data-m="${m}" class="${m ? (mode === m && !(m === "notculled" && L.half) ? "on" : "") : plain ? "on" : ""}">${name}<i>${count[m] ? count[m].toLocaleString() : ""}</i></button>`).join("");
   $("lbViews").querySelectorAll("button").forEach(b => b.onclick = () => { b.blur(); lbView(b.dataset.m); });
 }
 // Browse like Finder: year folders that open and close, shoots inside. Click a year or a shoot to show it.
@@ -2620,8 +2627,8 @@ function lbTreeDraw() {
   const T = $("lbTree"), keep = T.scrollTop, cur = $("lbMode").value ? "" : $("lbWhere").value, years = [...new Set(L.shoots.map(x => x.year).filter(Boolean))];
   let open = lbTreeOpen();
   if (!open) open = years.length ? { [years[0]]: true } : {};          // first time: the newest year open
-  // the three newest shoots; older culls left half-way are one line, which opens Not culled yet (they come first there)
-  const recent = L.shoots.slice(0, 3), going = L.shoots.filter(x => x.cull && !x.cull.finished && !recent.includes(x));
+  // the three newest shoots; culls left half-way are one line, which shows just those
+  const recent = L.shoots.slice(0, 3), going = L.shoots.filter(x => x.photos > 0 && lbHalf(x));
   const curShoot = cur.startsWith("f:") ? L.shoots.find(x => x.id === +cur.slice(2)) : null;
   const inTree = curShoot && !recent.includes(curShoot);
   if (inTree) open[curShoot.year || "Undated"] = true;                  // the shoot you're in is always visible
@@ -2631,7 +2638,7 @@ function lbTreeDraw() {
     html += `<div class="lbl">Recent shoots</div>`;
     for (const c of L.openCulls) html += `<div class="row rs" data-sid="${c.id}" title="A cull across shoots. Right-click to remove it."><span class="nm">${esc(c.label)}</span><small>Cull ${pct(c)}% done · <button data-resume>resume</button></small></div>`;
     for (const x of recent) html += `<div class="row rs${"f:" + x.id === cur ? " on" : ""}" data-v="f:${x.id}" title="Right-click for more"><span class="nm">${esc(x.name)}</span><small>${esc(lbCullText(x))}${x.cull && !x.cull.finished ? ` · <button data-resume>resume</button>` : ""}</small></div>`;
-    if (going.length) html += `<div class="row" data-going title="${esc(going.slice(0, 8).map(x => x.name).join("\n"))}"><span class="nm">Culls to finish</span><span class="n">${going.length}</span></div>`;
+    if (going.length) html += `<div class="row${$("lbMode").value === "notculled" && L.half ? " on" : ""}" data-going title="${esc(going.slice(0, 8).map(x => x.name).join("\n"))}"><span class="nm">Half-finished culls</span><span class="n">${going.length}</span></div>`;
   }
   const row = (v, name, n, tw, full) => `<div class="row${v === cur && (!v.startsWith("f:") || inTree) ? " on" : ""}" data-v="${v}">${tw}<span class="nm" title="${esc(full || name)}">${esc(name)}</span>${n ? `<span class="n">${n.toLocaleString()}</span>` : ""}</div>`;
   if (L.shoots.length) html += `<div class="lbl">All ${L.shoots.length.toLocaleString()} shoot${L.shoots.length === 1 ? "" : "s"}</div>`;
@@ -2654,7 +2661,7 @@ function lbTreeDraw() {
       return lbTreeDraw();
     }
     if (!r) return;
-    if (r.dataset.going !== undefined) return lbView("notculled");
+    if (r.dataset.going !== undefined) return lbView("notculled", true);
     if (r.dataset.sid) return cuLoad(+r.dataset.sid);
     if (e.target.closest("[data-resume]")) return lbCullShoot(+r.dataset.v.slice(2));
     if (r.dataset.v !== undefined) lbGo(r.dataset.v);
@@ -2770,6 +2777,7 @@ $("pkAdd").onclick = async () => {
 function lbFolder() { const v = $("lbWhere").value; return v.startsWith("f:") ? +v.slice(2) : null; }
 function params(offset) {
   const v = $("lbWhere").value, folder = lbFolder(), text = $("libq").value.trim();
+  if ($("lbMode").value === "gone") return { cats: "", deleted: 1, offset, limit: 200, order: "newest" };   // all of them, whatever the filters say
   const mode = $("lbMode").value, view = { picks: "pick", rejects: "reject" }[mode];
   const p = { q: text, cats: "", year: v.startsWith("y:") ? v.slice(2) : "", date_from: $("fFrom").value, date_to: $("fTo").value,
               camera: $("fCamera").value, graded: $("fGraded").value, flag: view || $("fFlag").value, stars: $("fStars").value,
@@ -2795,10 +2803,10 @@ async function libRefresh() {                 // marks may have changed elsewher
   const c = $("grid").querySelector(`.cell[data-id="${id}"]`); if (c) c.scrollIntoView({ block: "center" });
 }
 function lbModeControls() {                   // what doesn't apply to a View is switched off; a View can be kept to one shoot
-  const mode = $("lbMode").value, own = ["second", "this_day", "recent", "notculled"].includes(mode);
+  const mode = $("lbMode").value, own = ["second", "this_day", "recent", "notculled", "gone"].includes(mode);
   ["libq", "fGraded", "fStars"].forEach(id => { $(id).disabled = own; $(id).style.opacity = own ? 0.4 : ""; });
   $("fFlag").disabled = !!mode; $("fFlag").style.opacity = mode ? 0.4 : "";
-  $("lbSearchRow").hidden = $("lbTools").hidden = mode === "notculled"; $("libHead").querySelector(".hdrLine").hidden = mode === "notculled";
+  $("lbTools").hidden = mode === "notculled"; $("lbSearchRow").hidden = mode === "notculled" || mode === "gone"; $("libHead").querySelector(".hdrLine").hidden = mode === "notculled";
   $("lbWhereWrap").hidden = !["picks", "rejects", "second", "this_day"].includes(mode);
   if (mode !== "notculled") $("grid").classList.remove("shoots");
 }
@@ -2831,7 +2839,7 @@ function understood(u) {
 async function runSearch(more = false, atLeast = 0) {
   const mode = $("lbMode").value;
   if (mode === "notculled") return lbNotCulled(more);
-  if (mode && !["picks", "rejects"].includes(mode)) return runSecond(more);
+  if (mode && !["picks", "rejects", "gone"].includes(mode)) return runSecond(more);
   lbModeControls();
   const seq = ++L.seq;
   if (!more) L.offset = 0;
@@ -2840,7 +2848,7 @@ async function runSearch(more = false, atLeast = 0) {
   lbTreeDraw();
   const where = $("lbWhere").selectedOptions[0];
   const place = where && where.value ? where.textContent.replace(/ \(\d+\)$/, "") : "";
-  $("lbTitle").textContent = mode ? (mode === "picks" ? "All picks" : "Rejected") + (place ? " · " + place : "") : place || "All photos"; $("lbSub").title = "";
+  $("lbTitle").textContent = mode ? ({ picks: "All picks", rejects: "Rejected", gone: "Deleted from drive" })[mode] + (place ? " · " + place : "") : place || "All photos"; $("lbSub").title = "";
   if (!more) L.subText = null;
   if (!more) $("lbSub").textContent = p.q ? "Searching…" : "Loading…";
   const slow = setTimeout(() => { if (seq === L.seq) $("lbSub").textContent =
@@ -2940,21 +2948,21 @@ async function cuBegin(scope, label) {
   } catch (e) { $("lbNote").textContent = e.message; }
   finally { CU.starting = false; }
 }
-// Not culled yet: one card per shoot, newest first.
+// Not culled yet: one card per shoot, newest first. L.half: only the ones left part-way (Half-finished culls).
 function lbNotCulled(more = false) {
   ++L.seq; lbModeControls(); lbTreeDraw();
-  const half = (x) => x.cull && !x.cull.finished ? 0 : 1;               // left half-way first, then newest
-  const todo = L.shoots.filter(lbToCull).sort((a, b) => half(a) - half(b));
+  const half = (x) => lbHalf(x) ? 0 : 1;               // left half-way first, then newest
+  const todo = L.shoots.filter(x => L.half ? x.photos > 0 && lbHalf(x) : lbToCull(x)).sort((a, b) => half(a) - half(b));
   L.photos = []; L.sel.clear(); L.shown = (more ? L.shown : 0) + 60;
   $("grid").className = "grid shoots";
-  $("lbTitle").textContent = "Not culled yet"; $("lbSub").title = "";
-  $("lbSub").textContent = `${todo.length.toLocaleString()} shoot${todo.length === 1 ? "" : "s"} with no finished cull and nothing graded`;
-  $("grid").innerHTML = (L.newCount ? `<div class="dayHead">New since your last cull<span>${L.newCount.toLocaleString()} photo${L.newCount === 1 ? "" : "s"}</span><button data-new>Cull just these</button></div>` : "")
+  $("lbTitle").textContent = L.half ? "Half-finished culls" : "Not culled yet"; $("lbSub").title = "";
+  $("lbSub").textContent = `${todo.length.toLocaleString()} shoot${todo.length === 1 ? "" : "s"} ` + (L.half ? "you started culling. Resume, then press Finish cull" : "with no finished cull and nothing graded");
+  $("grid").innerHTML = (L.newCount && !L.half ? `<div class="dayHead">New since your last cull<span>${L.newCount.toLocaleString()} photo${L.newCount === 1 ? "" : "s"}</span><button data-new>Cull just these</button></div>` : "")
     + todo.slice(0, L.shown).map(x => `<div class="shCard" data-id="${x.id}"><img loading="lazy" src="/api/library/thumb/${x.cover}" alt="" title="See the photos"><div><span>${esc(x.name)}<small>${x.photos.toLocaleString()} photo${x.photos === 1 ? "" : "s"} · ${esc(lbCullText(x))}${x.online === false ? " · drive offline" : ""}</small></span><button>${x.cull ? "Resume" : "Cull"}</button></div></div>`).join("");
   $("grid").querySelectorAll(".shCard").forEach(c => { c.querySelector("img").onclick = () => lbGo("f:" + c.dataset.id); c.querySelector("button").onclick = () => lbCullShoot(+c.dataset.id); });
   const n = $("grid").querySelector("[data-new]"); if (n) n.onclick = () => cuBegin({ new: true }, "New since last cull");
   L.total = todo.length; $("more").hidden = L.shown >= todo.length;
-  $("libEmpty").hidden = todo.length > 0; $("libEmpty").textContent = "Every shoot is culled.";
+  $("libEmpty").hidden = todo.length > 0; $("libEmpty").textContent = L.half ? "No half-finished culls." : "Every shoot is culled.";
   lbCount(); lbCullButton(); lbNoteDeleted();
 }
 $("more").onclick = () => $("lbMode").value === "notculled" ? lbNotCulled(true) : runSearch(true);
@@ -3134,13 +3142,13 @@ function lbClearSel() {
 }
 function lbSel() { return L.photos.filter(r => L.sel.has(r.id)); }
 function lbCount() {                          // everything that follows the selection: the bar, the line over the photos, the right side
-  const k = L.sel.size, g = lbGradeTargets(), mode = $("lbMode").value, rej = mode === "rejects", cards = mode === "notculled";
+  const k = L.sel.size, g = lbGradeTargets(), mode = $("lbMode").value, rej = mode === "rejects", gone = mode === "gone", cards = mode === "notculled";
   ["lbAddEssay", "lbTag", "lbFinder"].forEach(id => { $(id).hidden = !k; });
   $("lbSingle").hidden = !k; $("lbSingle").textContent = k > 1 ? `Single frames (${k})…` : "Single frame…"; $("lbLike").hidden = k !== 1; $("lbUnlike").hidden = k !== 1 || !lbSearching();
   $("lbNotNow").hidden = !k || !["second", "this_day"].includes(mode);
   $("lbClear").hidden = !k; $("lbAll").hidden = cards || !L.photos.length;
-  $("lbEssay").hidden = cards || rej || !L.photos.length; $("lbPublish").hidden = cards || rej || !L.photos.length;
-  $("lbGrade").hidden = !g.rs.length || rej;
+  $("lbEssay").hidden = $("lbPublish").hidden = cards || rej || gone || !L.photos.length;
+  $("lbGrade").hidden = !g.rs.length || rej || gone;
   $("lbGrade").textContent = g.what === "selected" ? (g.rs.length === 1 ? "Grade this photo" : `Grade these ${g.rs.length}`) :
     g.what === "todo" ? `Grade picks (${g.rs.length} to do)` : `Grade picks (all ${g.rs.length} done)`;
   $("lbGrade").title = g.what === "selected" ? "Open the photos you selected in Grade" :
@@ -3200,14 +3208,16 @@ function lbRight() {
     const x = !$("lbMode").value && lbFolder() && L.shoots.find(s => s.id === lbFolder());
     const kv = x ? [["Photos", x.photos], ["Picked", x.picks], ["Rejected", x.rejects], ["Graded", x.graded], ["Cull", lbCullText(x)], ["Drive", x.drive + (x.online === false ? " is offline" : "")]] : [];
     T.innerHTML = `<div class="fname">${x ? esc(x.name) : "Nothing selected"}</div>` + (x ? `<div class="kv">${kv.map(([a, b]) => `<span>${a}</span><span>${esc(b === undefined ? "" : String(b))}</span>`).join("")}</div>` : "")
-      + `<div class="tip">${$("lbMode").value === "notculled" ? "Click a shoot's picture to see its photos, or Cull to go through them with a suggested pick for each group of similar frames." : "Select photos to pick, reject, star or tag them here. ⌘-click adds one, Shift-click takes all in between."}</div>`;
+      + `<div class="tip">${$("lbMode").value === "notculled" ? "Click a shoot's picture to see its photos, or Cull to go through them with a suggested pick for each group of similar frames." : $("lbMode").value === "gone" ? "These files are no longer on the drive; only their small previews are left. Select the ones you're done with (or Select all), then Remove from library." : "Select photos to pick, reject, star or tag them here. ⌘-click adds one, Shift-click takes all in between."}</div>`;
     return;
   }
-  const flags = rs.map(r => r.mark), np = flags.filter(f => f === "pick").length, nr = flags.filter(f => f === "reject").length, nn = k - np - nr;
+  const flags = rs.map(r => r.mark), np = flags.filter(f => f === "pick").length, nr = flags.filter(f => f === "reject").length, nn = k - np - nr, nd = rs.filter(r => r.deleted).length;
   const say = [np ? `${np} picked` : "", nr ? `${nr} rejected` : "", nn ? `${nn} not marked` : ""].filter(Boolean).join(", ");
   T.innerHTML = `<div class="fname">${k === 1 ? esc(rs[0].name) : `${k.toLocaleString()} photos selected`}</div>`
+    + (nd ? `<div class="sec"><div class="tip">${k === 1 ? "This file is gone from the drive." : `${nd === k ? "All" : nd} of these files are gone from the drive.`}</div><button id="lrForget" style="width:100%;margin-top:6px">${k === 1 ? "Remove from library…" : `Remove ${nd} from library…`}</button></div>` : "")
     + decSeg(flags) + (k > 1 ? `<div class="tip">${say}. A button here marks all ${k}.</div>` : "") + `</div>` + starSeg(rs.map(r => r.my_rating)) + tagSeg(rs, "lrTagIn")
     + (k === 1 ? whySeg(rs[0]) + gradedSeg(rs[0]) + photoKV(rs[0]) : "");
+  if (nd) $("lrForget").onclick = () => lbForgetSel();
   T.querySelectorAll("[data-m]").forEach(b => b.onclick = () => libMark(lbSel(), { flag: b.dataset.m || null }));
   T.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { const n = +b.dataset.s, now = lbSel(); libMark(now, { rating: now.every(r => r.my_rating === n) ? 0 : n }); });
   tagSegWire(T, rs, "lrTagIn", lbRight);
@@ -3809,31 +3819,34 @@ async function lbRecheck() {
     const old = document.querySelector(`#grid .cell[data-id="${p.id}"]`);
     if (old) old.replaceWith(cell(p, i));
   });
-  if (changed) lbNoteDeleted();
+  if (changed) { lbNoteDeleted(); lbRight(); }
 }
 window.addEventListener("focus", () => { if (!$("libView").hidden) lbRecheck(); });
-// Photos deleted in Finder: say what removing them takes along, and let it wait.
+// Photos deleted in Finder: the side counts them (Deleted from drive). Look there, select, and remove from the panel on the right.
+const essaysTold = (g) => g.essays.map(e => `${e.count === g.count ? (g.count === 1 ? "It" : "All of them") : e.count} ${e.count === 1 ? "is" : "are"} in the essay “${e.name}”, and will leave it.`).join(" ");
+async function lbForgetSel(rs = lbSel()) {
+  const ids = rs.filter(r => r.deleted).map(r => r.id); if (!ids.length) return;
+  try {
+    const g = await (await api("/api/browse/forget_selected", esJSON({ photo_ids: ids }))).json(), n = g.count, one = n === 1;
+    if (!n) { await lbRecheck(); return noteAlert("The file is back on the drive, or the drive isn't plugged in, so nothing was removed."); }
+    if (!confirm(`Remove ${one && ids.length === 1 ? `“${rs.find(r => r.deleted).name}”` : plural(n)} from the library?\n\nThe file${one ? " is" : "s are"} already gone from the drive. This also erases ${one ? "its" : "their"} marks, stars and tags, and can't be undone.${g.essays.length ? "\n\n" + essaysTold(g) : ""}`)) return;
+    const gone = new Set((await (await api("/api/browse/forget_selected", esJSON({ photo_ids: ids, go: true }))).json()).removed);
+    if (L.view != null) lbCloseViewer();
+    L.photos = L.photos.filter(r => !gone.has(r.id)); gone.forEach(i => L.sel.delete(i)); L.last = null; L.hover = null;   // in place: you stay where you were
+    $("grid").querySelectorAll(".cell").forEach(c => { if (gone.has(+c.dataset.id)) c.remove(); });
+    $("grid").querySelectorAll(".cell").forEach((c, i) => { c.dataset.i = i; });
+    L.total -= gone.size; L.offset -= gone.size;
+    $("lbNote").textContent = `Removed ${gone.size} from the library.`;
+    await loadLib();
+    if ($("lbMode").value === "gone" && !L.photos.length) { lbView(""); $("lbNote").textContent = `Removed ${gone.size} from the library.`; return; }
+    if (L.subText && ["", "picks", "rejects", "gone"].includes($("lbMode").value)) $("lbSub").textContent = L.subText();
+    lbNoteDeleted();
+  } catch (e) { noteAlert("Couldn't remove from the library: " + e.message); }
+}
 async function lbNoteDeleted() {
-  const folder = lbFolder(), box = $("lbGone");
   let g;
-  try { g = await (await api("/api/browse/deleted_count?" + q({ folder_id: folder || 0 }))).json(); } catch (e) { return; }
-  if (lbFolder() !== folder) return;
-  const n = g.count, sig = (folder || 0) + ":" + n;
-  if (!n || L.goneKeep === sig) { box.hidden = true; return; }
-  const it = n === 1 ? "it" : "them";
-  const inEs = g.essays.map(e => `${e.count === n ? (n === 1 ? "It" : "All of them") : e.count} ${e.count === 1 ? "is" : "are"} in the essay “${esc(e.name)}”, and will leave it.`).join(" ");
-  box.innerHTML = `<span><b>${n} photo${n === 1 ? " is" : "s are"} gone from the drive${folder ? "" : " (across all shoots)"}.</b> Removing ${it} from the library also erases ${n === 1 ? "its" : "their"} marks, stars and tags. ${inEs}</span>
-    <button id="lbKeep">Keep for now</button><button id="lbForget">Remove ${n} from the library…</button>`;
-  box.hidden = false;
-  $("lbKeep").onclick = () => { L.goneKeep = sig; box.hidden = true; };
-  $("lbForget").onclick = async () => {
-    if (!confirm(`Remove ${n} photo${n === 1 ? "" : "s"} from the library?\n\nThe file${n === 1 ? " is" : "s are"} already gone from the drive. This also erases ${n === 1 ? "its" : "their"} marks, stars and tags, and can't be undone.`)) return;
-    let r;
-    try { r = await (await api(`/api/browse/forget_deleted/${folder || 0}`, { method: "POST" })).json(); }
-    catch (e) { noteAlert("Couldn't remove them from the library: " + e.message); return; }
-    $("lbNote").textContent = `Removed ${r.removed} from the library.`;
-    await loadLib(); runSearch();
-  };
+  try { g = await (await api("/api/browse/deleted_count")).json(); } catch (e) { return; }
+  if (L.goneN !== g.count) { L.goneN = g.count; lbViewsDraw(); }
 }
 // --- One photo large. z = 0: the whole photo; else screen pixels per photo pixel (1 = 100%). Side by side moves both together.
 const VZ = { z: 0, x: 0.5, y: 0.5, seq: 0 };
@@ -3893,7 +3906,7 @@ function vzPlace() {
 function vzSet(z, x, y) {
   const r = L.photos[L.view]; if (!r) return;
   const was = VZ.z, fit = Math.min(1, ...vzPanes().map(vzFit));
-  if (z && !r.online) { const n = $("brZoomNote"); n.hidden = false; n.className = ""; n.textContent = "Plug in the drive to zoom in."; return vzPlace(); }
+  if (z && !r.online) { const n = $("brZoomNote"); n.hidden = false; n.className = ""; n.textContent = r.deleted ? "The file is gone from the drive. Only this small preview is left." : "Plug in the drive to zoom in."; return vzPlace(); }
   VZ.z = z && z > fit * 1.01 ? Math.min(1, z) : 0;
   if (x !== undefined) { VZ.x = x; VZ.y = y; }
   vzPlace(); if (VZ.z && !was) vzFull();
@@ -3939,8 +3952,9 @@ $("brVWhich").querySelectorAll("button").forEach(b => b.onclick = () => { b.blur
 // Everything about the photo in one place: decision, stars, tags, graded, (reasons), details, what next.
 function lbViewPanel(r) {
   const P = $("brVPanel"); if (!r) return;
-  P.innerHTML = `<div class="fname">${esc(r.name)}</div>` + decSeg([r.mark]) + `</div>` + starSeg([r.my_rating]) + tagSeg([r], "vTagIn") + whySeg(r) + gradedSeg(r) + photoKV(r)
+  P.innerHTML = `<div class="fname">${esc(r.name)}</div>` + (r.deleted ? `<div class="sec"><div class="tip">This file is gone from the drive. Only a small preview is left.</div><button id="vForget" style="width:100%;margin-top:6px">Remove from library…</button></div>` : "") + decSeg([r.mark]) + `</div>` + starSeg([r.my_rating]) + tagSeg([r], "vTagIn") + whySeg(r) + gradedSeg(r) + photoKV(r)
     + `<div class="sec"><h4>Next</h4><button data-a="essay">Add to essay…</button><button data-a="single" class="pubOnly">Single frame…</button><button data-a="like">More like this</button>${lbSearching() ? `<button data-a="unlike">Not this</button>` : ""}${r.reasons ? `<button data-a="notnow">Not now, don't suggest again (N)</button>` : ""}<button data-a="finder">Show in Finder (F)</button></div>`;
+  if (r.deleted) $("vForget").onclick = () => lbForgetSel([r]);
   P.querySelectorAll("[data-m]").forEach(b => b.onclick = () => libMark([r], { flag: b.dataset.m || null }));
   P.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { const n = +b.dataset.s; libMark([r], { rating: r.my_rating === n ? 0 : n }); });
   tagSegWire(P, [r], "vTagIn", () => { if (L.photos[L.view] === r) lbViewPanel(r); });

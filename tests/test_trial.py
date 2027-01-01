@@ -13,7 +13,7 @@ from filmlook.library import dragout, essay_out, importer
 ALLOWED = set("""folder brush masks/refit grade_ai warm warm_full edit/copy-ratio grade open_recipe grade/copy edit looks
 reference library/roots library/roots/{} library/scan library/pause import/plan import/stop tags/photos tags/add
 tags/remove tags/rename tags/delete library/open/{} library/mark/{} mark_file library/folders/{} browse/reveal
-browse/recheck browse/forget_deleted/{} settings settings/clean publish/test essays/{}/publish publish/from_photos publish/queue/{} publish/frames publish/frames/{}
+browse/recheck browse/forget_deleted/{} browse/forget_selected settings settings/clean publish/test essays/{}/publish publish/from_photos publish/queue/{} publish/frames publish/frames/{}
 second/decide/{} cull/start cull/mark cull/done cull/session/{} cull/send library/grade cull/finish essays essays/brief
 essays/count essays/{}/ai/review essays/{}/ai/alt essays/{}/ai/use essays/{} essays/{}/order essays/{}/add
 essays/{}/suggest essays/{}/fix pairs/mark essays/{}/rechoose essays/{}/versions essays/{}/versions/{}/restore

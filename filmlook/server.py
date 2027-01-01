@@ -697,7 +697,7 @@ def library_pause():
 def library_search(q: str = "", cats: str = "street,travel", year: str = "", date_from: str = "",
                    date_to: str = "", camera: str = "", graded: str = "", folder_id: int = 0,
                    flag: str = "", stars: int = 0, offset: int = 0, limit: int = 200, order: str = "newest",
-                   like: str = "", unlike: str = "", tags: str = "", untagged: int = 0):
+                   like: str = "", unlike: str = "", tags: str = "", untagged: int = 0, deleted: int = 0):
     from .library import search, tags as tagdb
     ids = lambda t: [int(x) for x in t.split(",") if x.strip().isdigit()]
     return search.search(_lib().con(), q, limit=min(limit, 3000), offset=offset, order=order,
@@ -706,7 +706,7 @@ def library_search(q: str = "", cats: str = "street,travel", year: str = "", dat
                          date_from=date_from or None, date_to=date_to or None, camera=camera or None,
                          graded=None if graded == "" else graded if graded in ("edited", "stale") else graded == "1",
                          folder_id=folder_id or None,
-                         flag=flag or None, stars=stars or None, tags=tagdb.split(tags), untagged=bool(untagged))
+                         flag=flag or None, stars=stars or None, tags=tagdb.split(tags), untagged=bool(untagged), deleted=bool(deleted))
 
 
 # --- import from a memory card (library/importer.py: copies only new files, checked; the card is only read) ---
@@ -1100,6 +1100,19 @@ def browse_forget_deleted(folder_id: int):
     """folder_id 0 = every shoot."""
     from .library import browse
     return {"removed": browse.forget_deleted(_lib().con(), folder_id or None)}
+
+
+class ForgetIn(BaseModel):
+    photo_ids: list[int]
+    go: bool = False                        # False: only say what it would take along
+
+
+@app.post("/api/browse/forget_selected")
+def browse_forget_selected(body: ForgetIn):
+    """Remove the library records of these photos, if their files really are gone from the drive."""
+    from .library import browse
+    con = _lib().con()
+    return {"removed": browse.forget_selected(con, body.photo_ids)} if body.go else browse.deleted_info(con, photo_ids=body.photo_ids)
 
 
 @app.get("/api/browse/deleted_count")

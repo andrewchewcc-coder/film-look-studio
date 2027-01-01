@@ -136,9 +136,9 @@ def deleted_count(con, folder_id=None):
     return len(_deleted(con, folder_id))
 
 
-def deleted_info(con, folder_id=None):
-    """What removing them would take along: {"count", "essays": [{"name", "count"}]}."""
-    ids = _deleted(con, folder_id)
+def deleted_info(con, folder_id=None, photo_ids=None):
+    """What removing them would take along: {"count", "essays": [{"name", "count"}]}. photo_ids: only among these."""
+    ids = _deleted(con, folder_id) if photo_ids is None else recheck(con, photo_ids)
     names = {}
     for k in range(0, len(ids), 900):
         chunk = ids[k:k + 900]
@@ -156,3 +156,13 @@ def forget_deleted(con, folder_id=None):
         forget_photo(con, pid)
     con.commit()
     return len(ids)
+
+
+def forget_selected(con, photo_ids):
+    """The same for chosen photos only. Looks at the drive again first: a file that is there (put back from the
+    Bin) or on a drive that isn't plugged in keeps its record. Returns the ids removed."""
+    ids = recheck(con, photo_ids)
+    for pid in ids:
+        forget_photo(con, pid)
+    con.commit()
+    return ids

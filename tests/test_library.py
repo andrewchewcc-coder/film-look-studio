@@ -3,7 +3,7 @@ from pathlib import PurePath
 
 import pytest
 
-from filmlook.library import db, pairing, scan, sidecars, thumbs
+from filmlook.library import db, pairing, scan, search, sidecars, thumbs
 
 
 @pytest.fixture(autouse=True)
@@ -415,8 +415,18 @@ def test_deleted_in_finder_is_noticed_without_a_scan(tmp_path, monkeypatch):
     assert [p["name"] for p in browse.photos(con, folder["id"]) if p["deleted"]] == ["B.dng"]
     assert browse.deleted_count(con) == 1
     moved.rename(photos / "B.dng")                    # put back from the Bin
-    assert browse.recheck(con, ids.values()) == []
+    assert browse.forget_selected(con, ids.values()) == []          # both files are there: nothing is removed
     assert browse.deleted_count(con) == 0
+    (photos / "A.dng").unlink(); (photos / "B.dng").unlink()
+    assert browse.deleted_info(con, photo_ids=[ids["A.dng"]])["count"] == 1
+    browse.recheck(con, ids.values())
+    assert search.search(con, "", categories=None, deleted=True)["total"] == 2
+    assert browse.forget_selected(con, [ids["A.dng"]]) == [ids["A.dng"]]                 # only the one chosen
+    assert [p["name"] for p in browse.photos(con, folder["id"])] == ["B.dng"]
+    monkeypatch.setattr(browse.drives, "online_mounts", lambda con: {})                  # drive unplugged
+    assert browse.forget_selected(con, [ids["B.dng"]]) == []
+    monkeypatch.setattr(search.drives, "online_mounts", lambda con: {})
+    assert search.search(con, "", categories=None, deleted=True)["total"] == 0
 
 
 def test_newest_export_is_the_one_shown(tmp_path, monkeypatch):

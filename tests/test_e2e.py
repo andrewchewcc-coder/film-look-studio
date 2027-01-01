@@ -851,14 +851,39 @@ def test_library_panel_large_photo_and_rejects(app):
         page.locator("#grid .dayHead button").click(); assert page.inner_text("#lbFinder2") == "Show 1 in Finder"
         path = page.evaluate("L.photos[0].path"); assert "e2e" in path
         moved = Path(path).with_name("moved.away"); Path(path).rename(moved)
-        page.evaluate("lbRecheck()"); page.wait_for_selector("#lbGone >> text=gone from the drive")
-        assert "E2E test essay" in page.inner_text("#lbGone")
-        page.click("#lbKeep"); assert page.is_hidden("#lbGone")
-        page.evaluate("L.goneKeep = null; lbNoteDeleted()"); page.click("#lbForget"); _settle(page, 2000)
-        assert page.is_hidden("#lbGone") and page.evaluate("L.photos.length") == 0
+        row = '#lbViews [data-m="gone"]'; assert page.locator(row).count() == 0                  # no such view while nothing is gone
+        page.evaluate("lbRecheck()"); page.wait_for_selector(row)
+        assert page.inner_text(row).split() == ["Deleted", "from", "drive", "1"]
+        page.evaluate("lbSelect(0, {})")
+        keep = Path(path); moved.rename(keep); page.click("#lrForget"); _settle(page, 800)      # put back: nothing is removed
+        assert page.evaluate("[L.photos.length, !!L.photos[0].deleted]") == [1, False] and not page.locator("#lrForget").count()
+        assert page.locator(row).count() == 0
+        keep.rename(moved); page.evaluate("lbRecheck()"); page.wait_for_selector("#lrForget")
+        # the view: only that photo, whatever the filters, from its preview, large too; removed from there
+        page.evaluate("lbView('')"); _settle(page, 900); total = page.evaluate("L.total"); assert total > 1
+        page.evaluate("$('fStars').value = '5'"); page.click(row); _settle(page, 900)
+        assert page.evaluate("[L.photos.length, L.total, L.photos[0].deleted]") == [1, 1, True] and page.is_hidden("#lbGrade")
+        page.evaluate("$('fStars').value = '0'"); assert page.inner_text("#lbTitle") == "Deleted from drive"
+        page.locator("#grid .cell").first.click(); assert page.inner_text("#lrForget") == "Remove from library…"
+        page.evaluate("window.confirm = (m) => { window.asked = m; return false; }"); page.click("#lrForget"); _settle(page, 600)
+        assert "E2E test essay" in page.evaluate("asked") and page.evaluate("L.photos.length") == 1       # says which essay it leaves
+        page.locator("#grid .cell").first.dblclick(); page.wait_for_function("$('brVImgs').querySelector('img').naturalWidth > 0")
+        page.evaluate("window.confirm = () => true"); page.click("#vForget"); _settle(page, 2000)          # the last one: back to all photos
+        assert page.is_hidden("#brViewer") and page.evaluate("[L.total, $('lbMode').value]") == [total - 1, ""]
+        assert page.locator(row).count() == 0
         # Not culled yet: a card per shoot
         page.locator('#lbViews [data-m="notculled"]').click(); _settle(page, 700)
         assert page.locator("#grid .shCard").count() >= 1
+        # Half-finished culls: only the shoots left part-way, and its number is what it shows; Not culled yet shows all again
+        page.evaluate("""() => { const a = L.shoots[0]; a.cull = { session: 1, finished: null, groups: 4, done: 1 };
+            L.shoots = [a, { ...a, id: 99901, name: 'Not started', cull: null, graded: 0 }, { ...a, id: 99902, name: 'Done', cull: { ...a.cull, finished: 'x' } }]; lbNotCulled(); }""")
+        assert page.locator("#grid .shCard").count() == 2
+        row = page.locator("#lbTree [data-going]"); assert row.inner_text().split() == ["Half-finished", "culls", "1"]
+        row.click(); _settle(page, 300)
+        assert page.locator("#grid .shCard").count() == 1 and "Cull 25% done" in page.inner_text("#grid")
+        assert page.inner_text("#lbTitle") == "Half-finished culls" and page.locator("#lbViews .on").count() == 0
+        page.locator('#lbViews [data-m="notculled"]').click(); _settle(page, 300)
+        assert page.locator("#grid .shCard").count() == 2 and page.inner_text("#lbTitle") == "Not culled yet"
         page.context.browser.close()
     assert not errors, errors
 
