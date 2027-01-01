@@ -1178,3 +1178,51 @@ def test_essays_screen(app):
         ev("esSaveNow()")
         page.context.browser.close()
     assert not errors, errors
+
+
+def test_brush_paints_whatever_was_left_on(app):
+    """Erase left on from another photo must not make the brush look broken; a stroke and a click give the flow shown; X never rejects."""
+    from playwright.sync_api import sync_playwright
+    os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(BROWSERS)
+    peak = """(top) => { const d = PT.m.getContext("2d").getImageData(0, Math.round(PT.h * top), PT.w, Math.round(PT.h * 0.2)).data;
+                         let m = 0; for (let i = 0; i < d.length; i += 4) m = Math.max(m, d[i]); return m / 255; }"""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1400, "height": 900})
+        page.add_init_script("""localStorage.setItem('fls.guideSeen', '1');
+            localStorage.setItem('fls.brush', '{"size":10,"feather":60,"flow":50,"erase":true}')""")
+        marks = []
+        page.on("request", lambda r: marks.append(r.url) if r.method == "POST" and "mark" in r.url else None)
+        page.goto(app["url"])
+        page.wait_for_function("S.photos && S.photos.length && S.current && S.edit")
+        page.evaluate("setTab('grade')")
+        page.get_by_role("button", name="Masks").first.click()
+        page.locator("button[data-new=burn]").click()
+        page.wait_for_function("PT.m && !$('paintCv').hidden")
+        page.wait_for_timeout(1500)
+        b = page.locator("#big").bounding_box()
+        at = lambda x, y: (b["x"] + b["width"] * x, b["y"] + b["height"] * y)
+        before = page.evaluate("S.afterSrc")
+        page.mouse.move(*at(0.3, 0.3)); page.mouse.down(); page.mouse.move(*at(0.7, 0.3), steps=20); page.mouse.up()
+        assert 0.4 < page.evaluate(peak, 0.2) < 0.65
+        page.wait_for_function("S.adjust.masks[0].id")                       # kept
+        page.mouse.move(*at(0.5, 0.7)); page.mouse.down(); page.mouse.up()
+        assert 0.4 < page.evaluate(peak, 0.6) < 0.65
+        slider = page.locator(".maskCard .slider", has_text="Exposure").locator("input")
+        slider.evaluate("e => { e.value = -2; e.dispatchEvent(new Event('input')); }")
+        assert page.evaluate("getComputedStyle($('paintCv')).opacity") == "0"     # the red steps aside while you judge
+        page.wait_for_function("b => S.afterSrc && S.afterSrc !== b", arg=before)
+        page.mouse.move(*at(0.5, 0.5))
+        assert page.evaluate("getComputedStyle($('paintCv')).opacity") != "0"
+        page.keyboard.press("x")
+        assert page.evaluate("PB.erase") and page.locator(".maskCard .erase").text_content() == "Stop erasing"
+        full = page.evaluate(peak, 0.2)
+        for _ in range(3):
+            page.mouse.move(*at(0.2, 0.3)); page.mouse.down(); page.mouse.move(*at(0.8, 0.3), steps=25); page.mouse.up()
+        assert page.evaluate(peak, 0.2) < full / 2
+        page.keyboard.press("Escape")
+        page.locator(".maskCard .edit").click()                              # opened again: paints, not erases
+        assert not page.evaluate("PB.erase")
+        page.wait_for_timeout(500)
+        assert not marks, marks
+        browser.close()

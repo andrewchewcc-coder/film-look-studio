@@ -1,6 +1,6 @@
 # Pyro Lab (formerly Film Look Studio)
 
-Version in `filmlook/__init__.py` (`__version__`, now 0.2.6; shown in ⚙ Settings and About). Bump it for each
+Version in `filmlook/__init__.py` (`__version__`, now 0.2.7; shown in ⚙ Settings and About). Bump it for each
 release to friends. The Python package stays `filmlook`; the bundle id stays com.andrewchew.filmlookstudio (keeps
 WKWebView prefs and macOS permissions). Keychain service names are still "Film Look Studio – …" (internal).
 
@@ -225,7 +225,8 @@ error. Extend it when adding a tab, panel or button that calls the server.
   Undo steps stroke by stroke), plus Linear and Radial gradients (a few fractions of the final frame; handles in `#shapeSvg`; formulas in
   `masks._shape_alpha` and the page's `shapeAlpha`, keep them identical). They use the same four sliders as the automatic masks
   (`recipes._mask_entry` validates; `masks.alphas` renders previews, tiles and export strips). Painting UI: `PT` / `PB`, `paintSync`, `#paintCv`
-  over `#big`; [ ] size, X erase, Esc done. Paste grade / copy to ticked drop brush masks (they only fit their own photo).
+  over `#big`; [ ] size, X erase, Esc done. Erase is never remembered (left on, every stroke rubbed out nothing); keys used while
+  painting stop there (X is also reject); one stroke or click gives the Flow shown (`paintStamps`); the red hides while a mask slider moves (`.judging`). Paste grade / copy to ticked drop brush masks (they only fit their own photo).
 - Getting started (`#guideBox`, `guideOpen` / `guideClose`, z 26): the workflow in six steps (Import → Library → Cull → Grade → Essays → Publish), each with
   Take me there (`setTab`). Opens once on the first open (localStorage fls.guideSeen), then from ? → Getting started (`#keysGuide`), Help › Getting Started
   (Swift `gettingStarted` → `window.guideOpen()`) and ⌘K. Keys are swallowed while it's open (window capture). No Claude features in it (Andrew's choice:

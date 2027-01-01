@@ -49,7 +49,7 @@ final class FileDragSource: NSObject, NSDraggingSource, NSFilePromiseProviderDel
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate,
-                         WKScriptMessageHandler {
+                         WKScriptMessageHandler, NSWindowDelegate {
     var window: NSWindow!
     var web: DragWebView!
     let dragSource = FileDragSource()
@@ -74,6 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
                           styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                           backing: .buffered, defer: false)
         window.title = appName
+        window.delegate = self
         window.titlebarAppearsTransparent = false
         window.minSize = NSSize(width: 900, height: 600)
         window.center()
@@ -160,7 +161,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
 
     // MARK: quitting
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
+    // The red button asks first, with the window still there: closing it first left "Cancel" nothing to go back to,
+    // and macOS then asked again each time the question closed (it was the last window).
+    func windowShouldClose(_ w: NSWindow) -> Bool { NSApp.terminate(nil); return false }
+    func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { false }
 
     func applicationShouldTerminate(_ s: NSApplication) -> NSApplication.TerminateReply {
         // Ask the server to stop. While an export, book or upload is running it says no: that work
@@ -179,7 +183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
             let a = NSAlert()
             a.messageText = "Still working on: " + busy.joined(separator: ", ")
             a.informativeText = "It will finish in the background, then \(appName) stops by itself. Open the app again any time to see how it's going."
-            a.addButton(withTitle: "Quit"); a.addButton(withTitle: "Cancel")
+            a.addButton(withTitle: "Quit"); a.addButton(withTitle: "Keep Open").keyEquivalent = "\u{1b}"
             if a.runModal() != .alertFirstButtonReturn { return .terminateCancel }
         }
         return .terminateNow

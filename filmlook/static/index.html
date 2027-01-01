@@ -238,13 +238,15 @@
   .maskCard .mh button { font-size: 12px; padding: 2px 8px; min-height: 28px; } .maskCard .mh label { flex: 1; }
   .maskCard .mh button.on { background: var(--on); border-color: var(--online); color: var(--onink); }
   #maskBox .addLabel { font-size: 12px; color: var(--muted); margin: 4px 0 2px; }
-  #stage #paintCv { position: absolute; z-index: 3; pointer-events: none; opacity: .6; }
+  #stage #paintCv { position: absolute; z-index: 3; pointer-events: none; opacity: .75; }
+  #stage #paintCv.judging { opacity: 0; }
   #stage #paintCv.paint { pointer-events: auto; cursor: none; touch-action: none; }
   #stage #shapeSvg { position: absolute; z-index: 4; pointer-events: none; overflow: visible; }
   #shapeSvg .h { pointer-events: auto; cursor: grab; fill: #fff; stroke: #000; stroke-width: 1.5; }
   #shapeSvg .ln { stroke: #fff; stroke-width: 1.5; fill: none; filter: drop-shadow(0 0 1px #000); pointer-events: none; }
   #shapeSvg .grab { stroke: transparent; stroke-width: 16; fill: none; pointer-events: stroke; cursor: move; }
   #stage #paintRing { position: absolute; z-index: 5; pointer-events: none; border: 1.5px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #000a, inset 0 0 0 1px #000a; transform: translate(-50%, -50%); }
+  #stage #paintRing.erasing { border-style: dashed; }
   #paintRing i { position: absolute; border-radius: 50%; border: 1px dashed #fffb; inset: 0; }
   .maskCard .tool { margin: 6px 0 2px; padding-top: 6px; border-top: 1px dashed var(--line); }
   .maskCard .tool .row { gap: 6px; margin-top: 4px; }
@@ -1519,8 +1521,10 @@ function maskTitle(m) {
   return MASK_NAMES[m.kind] || m.kind;
 }
 function setMask(i, patch) { S.adjust.masks = S.adjust.masks.map((x, j) => j === i ? { ...x, ...patch } : x); }
-const PB = Object.assign({ size: 6, feather: 60, flow: 50, erase: false }, (() => { try { return JSON.parse(localStorage.getItem("fls.brush") || "{}"); } catch (e) { return {}; } })());
-function pbSave() { try { localStorage.setItem("fls.brush", JSON.stringify(PB)); } catch (e) {} }
+// Erase is never remembered: left on from another photo, every stroke rubbed out nothing and the brush looked broken.
+const PB = Object.assign({ size: 6, feather: 60, flow: 50 }, (() => { try { return JSON.parse(localStorage.getItem("fls.brush") || "{}"); } catch (e) { return {}; } })(), { erase: false });
+function pbSave() { try { localStorage.setItem("fls.brush", JSON.stringify({ ...PB, erase: false })); } catch (e) {} }
+function pbErase() { PB.erase = !PB.erase; buildMasks(); }
 function buildMasks() {
   const list = S.adjust.masks || [];
   if (maskShown >= list.length) maskShown = -1;
@@ -1536,9 +1540,9 @@ function buildMasks() {
       const t = document.createElement("div"); t.className = "tool";
       t.innerHTML = [["size", "Brush size", 1, 40, 1, "%"], ["feather", "Feather (soft edge)", 0, 100, 1, "%"], ["flow", "Flow (strength per stroke)", 5, 100, 1, "%"]].map(([k, l, lo, hi, st, u]) =>
         `<div class="slider"><label><span>${l}</span><span class="pv" data-k="${k}">${PB[k]}${u}</span></label><input type="range" data-k="${k}" min="${lo}" max="${hi}" step="${st}" value="${PB[k]}"></div>`).join("") +
-        `<div class="row"><button class="erase ${PB.erase ? "on" : ""}" title="Erase what you painted (X)">Erase</button><button class="clr" title="Remove all the painting from this mask">Clear</button></div>`;
+        `<div class="row"><button class="erase ${PB.erase ? "on" : ""}" title="${PB.erase ? "Back to painting (X)" : "Erase what you painted (X)"}">${PB.erase ? "Stop erasing" : "Erase"}</button><button class="clr" title="Remove all the painting from this mask">Clear</button></div>`;
       t.querySelectorAll("input").forEach(inp => inp.oninput = () => { PB[inp.dataset.k] = +inp.value; t.querySelector(`.pv[data-k=${inp.dataset.k}]`).textContent = inp.value + "%"; pbSave(); });
-      t.querySelector(".erase").onclick = (e) => { PB.erase = !PB.erase; pbSave(); e.target.classList.toggle("on", PB.erase); };
+      t.querySelector(".erase").onclick = pbErase;
       t.querySelector(".clr").onclick = () => paintClear();
       c.appendChild(t);
     }
@@ -1553,14 +1557,14 @@ function buildMasks() {
       d.innerHTML = `<label><span>${label}</span><span class="mv">${maskLabel(k, m[k] || 0)}</span></label><input type="range" min="${min}" max="${max}" step="${step}" value="${m[k] || 0}">`;
       const inp = d.querySelector("input"), mv = d.querySelector(".mv");
       const set = (v) => { setMask(i, { [k]: v }); mv.textContent = maskLabel(k, v); c.querySelector(".mh b").textContent = maskTitle(S.adjust.masks[i]); scheduleRender(); };
-      inp.addEventListener("input", () => set(parseFloat(inp.value)));
+      inp.addEventListener("input", () => { if (maskEdit === i && m.kind === "brush") $("paintCv").classList.add("judging"); set(parseFloat(inp.value)); });
       const reset = () => { inp.value = 0; set(0); };
       inp.addEventListener("dblclick", reset); d.querySelector("label").addEventListener("dblclick", reset);
       c.appendChild(d);
     }
     c.querySelector(".inv").onchange = (e) => { setMask(i, { invert: e.target.checked }); if (maskShown === i) maskOverlayLoad(); shapeRedraw(); scheduleRender(); };
     const sh = c.querySelector(".show"); if (sh) sh.onclick = () => { maskShown = maskShown === i ? -1 : i; maskEdit = -1; buildMasks(); maskOverlayLoad(); };
-    const ed = c.querySelector(".edit"); if (ed) ed.onclick = () => { maskEdit = maskEdit === i ? -1 : i; maskEditName = S.current; maskShown = -1; buildMasks(); maskOverlayLoad(); };
+    const ed = c.querySelector(".edit"); if (ed) ed.onclick = () => { PB.erase = false; maskEdit = maskEdit === i ? -1 : i; maskEditName = S.current; maskShown = -1; buildMasks(); maskOverlayLoad(); };
     c.querySelector(".del").onclick = () => {
       S.adjust.masks = S.adjust.masks.filter((_, j) => j !== i);
       if (maskShown === i) maskShown = -1;
@@ -1617,7 +1621,7 @@ document.querySelectorAll("#maskBox .addRow button[data-new]").forEach(b => b.on
   if (!S.current) return;
   const key = b.dataset.new;
   S.adjust.masks = [...(S.adjust.masks || []), { invert: false, exposure: 0, contrast: 0, warmth: 0, saturation: 0, ...NEW_MASKS[key] }];
-  maskShown = -1; maskEdit = S.adjust.masks.length - 1; maskEditName = S.current;
+  maskShown = -1; maskEdit = S.adjust.masks.length - 1; maskEditName = S.current; PB.erase = false;
   if (typeof GZ !== "undefined" && !GZ.fit && S.current) { /* painting works at any zoom */ }
   buildMasks(); maskOverlayLoad(); scheduleRender(); status(NEW_HINTS[key]);
 });
@@ -1627,7 +1631,7 @@ document.querySelectorAll("#maskBox .addRow button[data-new]").forEach(b => b.on
 // in a canvas while you paint; after each stroke it is sent to the server (stored in the library folder, never
 // next to your photo) and the grade just remembers its short id, so Undo / Redo step stroke by stroke.
 const PT = { m: null, id: null, idx: -1, name: null, w: 0, h: 0, timer: null, last: null, ring: null, loadSeq: 0 };
-function paintHide() { $("paintCv").hidden = true; $("shapeSvg").setAttribute("hidden", ""); $("paintRing").hidden = true; $("paintCv").classList.remove("paint"); }
+function paintHide() { $("paintCv").classList.remove("judging"); $("paintCv").hidden = true; $("shapeSvg").setAttribute("hidden", ""); $("paintRing").hidden = true; $("paintCv").classList.remove("paint"); }
 function paintSync() {
   const m = (S.adjust.masks || [])[maskEdit];
   if (!m || maskEditName !== S.current) { paintHide(); return; }
@@ -1671,9 +1675,12 @@ async function paintOpenBrush(i) {
   Object.assign(PT, { m: off, w, h, id: m.id || "", idx: i, name });
   paintPlace();
 }
+// Stamps that overlap at the centre of a stroke (one every quarter radius, fading over the feather), so one stroke gives the flow shown.
+function paintStamps() { return 4 * (1 + Math.min(0.98, Math.max(0, 1 - PB.feather / 100))); }
+function paintDab([x, y]) { for (let k = 1; k < paintStamps(); k++) paintStamp(x, y); }     // a click without moving: as strong as a stroke
 function paintStamp(x, y) {
   const r = Math.max(2, PB.size / 100 * PT.w / 2), core = Math.min(0.98, Math.max(0, 1 - PB.feather / 100));
-  const a = 1 - Math.pow(1 - PB.flow / 100, 1 / 8);              // flow: about 8 stamps overlap at the brush centre
+  const a = 1 - Math.pow(1 - PB.flow / 100, 1 / paintStamps());
   const draw = (ctx, rgb, op) => {
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
     g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(core, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
@@ -1692,19 +1699,22 @@ function paintRing(e) {
   const dia = PB.size / 100 * cv.width;
   Object.assign(ring.style, { left: e.clientX - st.left + "px", top: e.clientY - st.top + "px", width: dia + "px", height: dia + "px" });
   ring.querySelector("i").style.inset = (dia / 2) * (1 - Math.min(0.98, Math.max(0, 1 - PB.feather / 100))) + "px";
-  ring.hidden = false;
+  ring.classList.toggle("erasing", PB.erase); ring.hidden = false;
 }
+function paintEmpty() { const d = PT.m.getContext("2d").getImageData(0, 0, PT.w, PT.h).data; for (let p = 0; p < d.length; p += 4) if (d[p]) return false; return true; }
 $("paintCv").addEventListener("pointerdown", (e) => {
   if (!PT.m || e.button) return;
   e.preventDefault(); e.stopPropagation(); $("paintCv").setPointerCapture(e.pointerId);
-  PT.last = paintXY(e); paintStamp(PT.last[0], PT.last[1]); paintRing(e);
+  if (PB.erase && paintEmpty()) status("Erase is on, and nothing is painted here yet. Press X to paint.");
+  PT.last = paintXY(e); PT.moved = false; paintStamp(PT.last[0], PT.last[1]); paintRing(e);
 });
 $("paintCv").addEventListener("pointermove", (e) => {
-  paintRing(e);
+  paintRing(e); $("paintCv").classList.remove("judging");
   if (!PT.last || !PT.m) return;
-  const p = paintXY(e); paintLine(PT.last, p); PT.last = p;
+  const p = paintXY(e); if (p[0] === PT.last[0] && p[1] === PT.last[1]) return;
+  PT.moved = true; paintLine(PT.last, p); PT.last = p;
 });
-$("paintCv").addEventListener("pointerup", (e) => { if (PT.last) { PT.last = null; paintCommitSoon(); } });
+$("paintCv").addEventListener("pointerup", (e) => { if (PT.last) { if (!PT.moved) paintDab(PT.last); PT.last = null; paintCommitSoon(); } });
 $("paintCv").addEventListener("pointercancel", () => { if (PT.last) { PT.last = null; paintCommitSoon(); } });
 $("paintCv").addEventListener("pointerleave", () => { $("paintRing").hidden = true; });
 function paintCommitSoon() { clearTimeout(PT.timer); PT.timer = setTimeout(paintCommit, 250); }
@@ -1779,10 +1789,11 @@ $("shapeSvg").addEventListener("pointermove", (e) => {
 document.addEventListener("keydown", (e) => {
   if (maskEdit < 0 || $("gradeView").hidden || (typeof CR !== "undefined" && CR.on) || typing(e) || e.metaKey || e.ctrlKey) return;
   const m = (S.adjust.masks || [])[maskEdit];
-  if (e.key === "Escape") { maskEdit = -1; buildMasks(); e.preventDefault(); }
+  const mine = () => { e.preventDefault(); e.stopImmediatePropagation(); };      // X must not also reject the photo
+  if (e.key === "Escape") { maskEdit = -1; buildMasks(); mine(); }
   else if (m && m.kind === "brush" && (e.key === "[" || e.key === "]")) {
-    PB.size = Math.min(40, Math.max(1, PB.size + (e.key === "]" ? 1 : -1) * (e.shiftKey ? 5 : 1))); pbSave(); buildMasks(); e.preventDefault();
-  } else if (m && m.kind === "brush" && (e.key === "x" || e.key === "X")) { PB.erase = !PB.erase; pbSave(); buildMasks(); e.preventDefault(); }
+    PB.size = Math.min(40, Math.max(1, PB.size + (e.key === "]" ? 1 : -1) * (e.shiftKey ? 5 : 1))); pbSave(); buildMasks(); mine();
+  } else if (m && m.kind === "brush" && (e.key === "x" || e.key === "X")) { pbErase(); mine(); }
 }, true);
 function mixGet(band) { return ((S.adjust.hsl || {})[band] || {})[mixMode] || 0; }
 function mixSet(band, v) {
